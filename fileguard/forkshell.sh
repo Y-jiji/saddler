@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# forkshell.sh NAME [COMMAND...]
-# COMMAND, or an interactive bash, on the view of branch NAME, the name used as is for the branch, the folder
-# .git/saddler/view/NAME and the registration .git/saddler/lock/view/NAME. A NAME starting with session- is a Claude
-# agent's view: session-SESSION for a session's main agent, session-SESSION-agent-AGENT for a subagent. Any other
-# NAME is a person's view, of that branch if it exists, else of a new one from the base; the default branch is
-# refused. CLAUDE_PID is the Claude process, default the parent; the project is the one holding the current folder.
+# forkshell.sh NAME [-- COMMAND...] | forkshell.sh NAME delete
+# COMMAND, or an interactive bash when -- or COMMAND is missing, on the view of branch NAME, the name used as is
+# for the branch, the folder .git/saddler/view/NAME and the registration .git/saddler/lock/view/NAME. A NAME
+# starting with session- is a Claude agent's view: session-SESSION for a session's main agent,
+# session-SESSION-agent-AGENT for a subagent. Any other NAME is a person's view, of that branch if it exists, else
+# of a new one from the base; the default branch is refused. CLAUDE_PID is the Claude process, default the parent;
+# the project is the one holding the current folder.
 # The view is an overlay of the real project and a privatized .git, holding one privatized git folder per
 # submodule, kept mounted by a holder process. sandbox.sh runs every tool call through it, and publish.sh
 # publishes the agent's branches when the command ends. The interactive bash also sources this file as its init file.
+# NAME delete, outside any view, deletes the view of NAME, its registration, and branch NAME in the real project
+# and every real submodule; a command running in the view is killed and publishes nothing.
 # Its checkpoint function is the only code that changes the real project.
 if [ "${BASH_SOURCE[0]}" != "$0" ]; then
     if [ -f ~/.bashrc ]; then . ~/.bashrc; fi
@@ -364,6 +367,69 @@ for root, folders, files in os.walk(sys.argv[1]):
     rm -f "$REQUEST" "$MARKER"
     echo "forkshell.sh: ${DEFAULT#refs/heads/} is now $(git --git-dir="$REAL_GIT" rev-parse --short "$TIP"), every agent's base" >&2
 )
+# dropview: in a subshell, so its exits and locks stay inside it; forkshell.sh NAME delete. It takes the checkpoint
+# lock and the gate shared without waiting, then the registration's lock, the order checkpoint and commands take
+# them, so no checkpoint, view build or publish of NAME runs alongside, and commands in other views go on
+dropview() (
+    # [d1] finish an interrupted checkpoint; take the checkpoint lock and the gate or refuse, then the
+    #      registration's lock
+    if [ -e "$LOCK_FOLDER/checkpointing" ]; then checkpoint || true; fi
+    exec 190>>"$LOCK_FOLDER/checkpoint" 189<"$LOCK_FOLDER/gate" || exit 1
+    if ! flock -n 190 || [ -e "$LOCK_FOLDER/checkpointing" ] || ! flock -n -s 189; then
+        echo "forkshell.sh: a checkpoint or another delete is running, run this again shortly" >&2
+        exit 1
+    fi
+    exec 195>>"$LOCK_FILE" || exit 1
+    flock 195
+
+    # [d2] refuse when a real HEAD, of the project or a submodule, is on BRANCH; refuse when BRANCH and the view
+    #      are both missing, removing the empty registration [d1] made
+    mapfile -t REPOS < <(modules "$REAL_GIT/modules" modules/)
+    REPOS=(. "${REPOS[@]}")
+    FOUND=''
+    for M in "${REPOS[@]}"; do
+        WHERE="the project"
+        if [ "$M" != . ]; then WHERE=.git/$M; fi
+        if [ "$(gitdir "$REAL_GIT/$M" symbolic-ref -q HEAD)" = "refs/heads/$BRANCH" ]; then
+            echo "forkshell.sh: the HEAD of $WHERE is on $BRANCH, check out another branch there first" >&2
+            exit 1
+        fi
+        if gitdir "$REAL_GIT/$M" rev-parse -q --verify "refs/heads/$BRANCH" > /dev/null; then FOUND=1; fi
+    done
+    if [ -z "$FOUND" ] && [ ! -e "$FORK_FOLDER" ] && [ ! -s "$LOCK_FILE" ]; then
+        rm -f "$LOCK_FILE"
+        echo "forkshell.sh: there is no branch or view $BRANCH" >&2
+        exit 1
+    fi
+
+    # [d3] kill a live holder, ending every command in the view, and delete the view folder
+    read -r HOLDER _ _ _ BORN < "$LOCK_FILE"
+    if [ -n "$BORN" ] && [ "$(starttime "$HOLDER")" = "$BORN" ]; then
+        kill -KILL "$HOLDER" 2>/dev/null
+        for i in $(seq 1 500); do if ! kill -0 "$HOLDER" 2>/dev/null; then break; fi; sleep 0.01; done
+    fi
+    chmod -R u+rwx "$FORK_FOLDER" 2>/dev/null
+    rm -rf "$FORK_FOLDER"
+
+    # [d4] delete BRANCH in each real submodule, deepest first, then in the real project, each printing its old tip;
+    #      the registration last
+    RC=0
+    for ((I = ${#REPOS[@]} - 1; I >= 0; I--)); do
+        M=${REPOS[I]}
+        WHERE="the project"
+        if [ "$M" != . ]; then WHERE=.git/$M; fi
+        OLD=$(gitdir "$REAL_GIT/$M" rev-parse -q --verify "refs/heads/$BRANCH") || continue
+        if gitdir "$REAL_GIT/$M" update-ref -d "refs/heads/$BRANCH" "$OLD"; then
+            echo "forkshell.sh: deleted branch $BRANCH of $WHERE, it was $OLD" >&2
+        else
+            echo "forkshell.sh: cannot delete branch $BRANCH of $WHERE" >&2
+            RC=1
+        fi
+    done
+    rm -f "$LOCK_FILE"
+    echo "forkshell.sh: deleted the view of $BRANCH" >&2
+    exit "$RC"
+)
 HERE=$(dirname "$(readlink -f "$0")")
 export CLAUDE_PID=${CLAUDE_PID:-$PPID}
 NAME=${1:-}
@@ -375,14 +441,27 @@ PRIVATE=$FORK_FOLDER/git
 LOCK_FOLDER=$STATE_FOLDER/lock
 LOCK_FILE=$LOCK_FOLDER/view/$NAME
 BRANCH=$NAME
-RUN=("${@:2}")
-if [ $# -le 1 ]; then RUN=(bash --init-file "$HERE/forkshell.sh" -i); fi
+DELETE=''
+BAD=''
+RUN=()
+ARGS=("${@:2}")
+for ((I = 0; I < ${#ARGS[@]}; I++)); do
+    case ${ARGS[I]} in
+        --) RUN=("${ARGS[@]:I+1}"); break ;;
+        delete) DELETE=1 ;;
+        *) BAD=${ARGS[I]}; break ;;
+    esac
+done
+if [ -n "$DELETE" ] && [ ${#RUN[@]} -gt 0 ]; then BAD=--; fi
+if [ ${#RUN[@]} -eq 0 ]; then RUN=(bash --init-file "$HERE/forkshell.sh" -i); fi
 MODULES=()
 declare -A WORKTREE TIPS BASES MODULEOF
 
 # [1] refuse a bad name, a missing project or the default branch; make the view and registration folders
-if [[ ! $NAME =~ ^[A-Za-z0-9_@-][A-Za-z0-9_@.-]*$ || $NAME == *.lock || $NAME == *..* || $NAME == HEAD ]]; then
-    echo "usage: forkshell.sh NAME [COMMAND...], NAME being a branch name of letters, digits and _ @ . -" >&2
+#     refuse a word before -- other than delete, and a delete inside a view; a delete runs dropview and ends here
+if [[ -n $BAD || ! $NAME =~ ^[A-Za-z0-9_@-][A-Za-z0-9_@.-]*$ || $NAME == *.lock || $NAME == *..* ||
+      $NAME == HEAD ]]; then
+    echo "usage: forkshell.sh NAME [-- COMMAND...] | NAME delete, NAME of letters, digits and _ @ . -" >&2
     exit 1
 fi
 if [ -z "$PROJ_FOLDER" ]; then echo "forkshell.sh: $PWD is in no project" >&2; exit 1; fi
@@ -390,9 +469,14 @@ if [ "refs/heads/$NAME" = "$(defaultbranch)" ]; then
     echo "forkshell.sh: $NAME is the default branch, which only a checkpoint moves" >&2
     exit 1
 fi
+if [ -n "$DELETE" ] && [ -n "${SADDLER_VIEW:-}" ]; then
+    echo "forkshell.sh: delete runs outside a view, not in $SADDLER_VIEW" >&2
+    exit 1
+fi
 export SADDLER_VIEW=$NAME
 mkdir -p "$STATE_FOLDER/view" "$LOCK_FOLDER/view" || exit 1
 touch "$LOCK_FOLDER/gate" "$LOCK_FOLDER/checkpoint" || exit 1
+if [ -n "$DELETE" ]; then dropview; exit; fi
 
 # [2] a project without a commit has nothing to view: a person's command runs unsandboxed, an agent's under whitelist.sh
 if ! git -C "$PROJ_FOLDER" rev-parse --verify -q HEAD > /dev/null 2>&1; then
@@ -601,7 +685,7 @@ if [ "$rc" -ge 128 ]; then
     for i in $(seq 1 100); do if ! kill -0 "$HOLDER" 2>/dev/null; then break; fi; sleep 0.01; done
 fi
 if [ "$rc" -ne 0 ] && ! kill -0 "$HOLDER" 2>/dev/null; then
-    echo "forkshell.sh: a checkpoint preempted this command, run it again" >&2
+    echo "forkshell.sh: a checkpoint or a delete preempted this command, run it again" >&2
     exit "$rc"
 fi
 

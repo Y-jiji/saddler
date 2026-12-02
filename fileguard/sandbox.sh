@@ -69,4 +69,4 @@ fi
 #     of the tagged subagent
 NAME=session-$SESSION
 if [ -n "$AGENT" ]; then NAME=$NAME-agent-$AGENT; fi
-exec "$HERE/forkshell.sh" "$NAME" bash -c -- "$RUN"
+exec "$HERE/forkshell.sh" "$NAME" -- bash -c -- "$RUN"

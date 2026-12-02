@@ -21,8 +21,9 @@ class CheckpointCase(SandboxCase):
 
     def person(self, command: str, name: str = "human-x") -> subprocess.CompletedProcess[str]:
         """Run a command as a person in a terminal would: forkshell.sh on the view of branch name."""
-        return subprocess.run([str(self.saddler / "forkshell.sh"), name, "bash", "-c", command], capture_output=True,
-                              text=True, env=self.environ("s-1", self.first), cwd=self.root, timeout=60)
+        return subprocess.run([str(self.saddler / "forkshell.sh"), name, "--", "bash", "-c", command],
+                              capture_output=True, text=True, env=self.environ("s-1", self.first), cwd=self.root,
+                              timeout=60)
 
     def exists(self, ref: str) -> bool:
         """Whether a ref or object exists in the real project."""

@@ -30,7 +30,7 @@ class ForkTest(SandboxCase):
              cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
         """Run a command through forkshell.sh on one agent, as the Claude process given, else the first."""
         env = {**self.environ("s-1", self.first), "CLAUDE_PID": str(claude or self.first.pid)}
-        return subprocess.run([str(self.saddler / "forkshell.sh"), self.branch(agent), *command],
+        return subprocess.run([str(self.saddler / "forkshell.sh"), self.branch(agent), "--", *command],
                               capture_output=True, text=True, env=env,
                               cwd=cwd or self.root, timeout=60)
 
@@ -182,7 +182,7 @@ class ForkTest(SandboxCase):
 
     def testpreempted(self) -> None:
         self.fork("true")
-        late = subprocess.Popen([str(self.saddler / "forkshell.sh"), self.branch("a1"), "sleep", "30"],
+        late = subprocess.Popen([str(self.saddler / "forkshell.sh"), self.branch("a1"), "--", "sleep", "30"],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                                 env=self.environ("s-1", self.first), cwd=self.root)
         self.fork("true")
