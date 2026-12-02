@@ -153,6 +153,10 @@ To fix an error that happens in a critical action, the fix needs a separate sanc
     + Avoid tautology
         + Test written after implementation and passes immediately is garbage
         + Remove them immediately after you find such tests
+    + No benchmark
+        + Profile primitive functions or basic data structures
+        + Do not depend on external data
+        + Do not benchmark on local machine
 + **RUST**
     + `#[cfg(test)] mod correct { ... }` sibling to tested `struct` for correctness
         + `#[test]` + `fn funcname() { ... }`
