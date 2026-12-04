@@ -43,8 +43,18 @@ To fix an error that happens in a critical action, the fix needs a separate sanc
         + If cannot, panic loudly when things go wrong and make sure this obligation does not propagate through the system.
             + Wherever such obligation needs fulfilling, mark them into comment of both callee function and caller function.
         + Caller should be able to use methods without preparation. 
+    + Saturate usage: 
+        + For every struct-alike type you define:
+            + After any applicable monomorphization (for some languages some generics are not monomorphizable):
+                + At any state of the value:
+                    + For every line of the code in this struct's method: there must be a call sequence that touches it. 
+                    + For every method of its every field: there must be a call sequence that touches it. 
+        + Useful patterns:
+            + Builder type as monomorphization of a template + product as another monomorphization
+            + Implement methods on type/trait specialization instead
     + Ensure unique path to every ident:
         + To publish a type/function/etc., either re-export through the super module or publish a submodule directly, never both.
+        + In languages where pub module is not supported or always pub (like typescript), only import function for ancestor's siblings in the file/module tree. 
     + Tag a function in the last line of its comment block, as `SADDLER: SHAME(MANYARG), ...`, for each limit it exceeds:
         + 6 args `SHAME(MANYARG)`
         + 60 lines for RUST / PYTHON, 100 lines for TYPESCRIPT / CPP `SHAME(TALLFUNC)`
