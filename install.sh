@@ -28,22 +28,22 @@ picked() { [ "$ALL" -eq 0 ] || [ -n "${WANT[$1]:-}" ]; }
 rm -rf "$SKILLS/mathguide"
 rm -rf "$SKILLS/optimize"
 
-# fileguard's shell scripts and registry, which run outside the project, and forkshell in ~/.bashrc;
+# guard's shell scripts and registry, which run outside the project, and forkshell in ~/.bashrc;
 # the registry is replaced, the previous one kept as whitelist.txt.old when it differs
-if picked fileguard; then
+if picked guard; then
     SADDLER="$HOME/.claude/saddler"
     BOX="$HOME/.claude/sandbox"
     mkdir -p "$SADDLER" "$BOX"
     for NAME in sandbox whitelist publish requestcheckpoint forkshell statusline; do
-        install -m 755 "$SRC/fileguard/$NAME.sh" "$SADDLER/$NAME.sh"
+        install -m 755 "$SRC/guard/$NAME.sh" "$SADDLER/$NAME.sh"
     done
     rm -f "$SADDLER/gitlock.sh" "$SADDLER/gitwrap.sh" "$SADDLER/overlayowner.sh" "$SADDLER/overlayfork.sh" "$SADDLER/checkpoint.sh" "$SADDLER/allowlist.sh"
-    if [ -e "$BOX/whitelist.txt" ] && ! cmp -s "$SRC/fileguard/whitelist.txt" "$BOX/whitelist.txt"; then
+    if [ -e "$BOX/whitelist.txt" ] && ! cmp -s "$SRC/guard/whitelist.txt" "$BOX/whitelist.txt"; then
         cp "$BOX/whitelist.txt" "$BOX/whitelist.txt.old"
         echo "kept the previous whitelist as $BOX/whitelist.txt.old"
     fi
-    cp "$SRC/fileguard/whitelist.txt" "$BOX/whitelist.txt"
-    echo "installed fileguard scripts -> $SADDLER"
+    cp "$SRC/guard/whitelist.txt" "$BOX/whitelist.txt"
+    echo "installed guard scripts -> $SADDLER"
 
     # forkshell in ~/.bashrc, as one marked block replaced on every run; writing through the path keeps a symlink
     BASHRC="$HOME/.bashrc"

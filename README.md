@@ -6,11 +6,12 @@
 
 To install: `bash install.sh [NAME...]`, every skill or only the named ones
 
-To invoke: run claude code in project folder; in claude code, type one of
-- `/fileguard`: sandbox Bash, and give every session and subagent its own view of the project
-- `/codeguide`: software engineering instructions
-- `/evalguide`: system evaluation repository layout
-- `/optimize`: optimize a target in model-experiment iterations until the given time budget runs out
+To invoke: in claude code, run:
+- `/guard`: give every session and subagent isolated view of the project
+- `/production`: setup production code guide
+- `/research`: long horizon task guide
+- `/survey`: position a work on knowledge frontier (usually research work)
+- `/ui`: ui design assets, applicable to illustrations, plots and applications
 
 # Design
 
@@ -18,7 +19,7 @@ A rough model of producitivity is `PRODUCTIVITY ∝ #TASKS / (#TURNS * AVERAGE T
 
 This is a wrong model considering task difficulty or a task may set user backwards towards overall goal. 
 
-But here we assume it is true, since the agent is here to complete user tasks.  
+But we assume it is true, since the agent is here to complete user tasks.  
 
 We also assume human can capture agent errors instantly. 
 
