@@ -1,3 +1,3 @@
-@codeguide/WORKFLOW.md
-@codeguide/PRODUCTION.md
-@codeguide/GIT.md
+@SYSTEM.md
+@production/PRODUCTION.md
+@production/GIT.md

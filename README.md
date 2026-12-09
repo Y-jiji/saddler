@@ -7,7 +7,7 @@
 To install: `bash install.sh [NAME...]`, every skill or only the named ones
 
 To invoke: in claude code, run:
-- `/guard`: give every session and subagent isolated view of the project
+- `/forkify`: give every session and subagent isolated view of the project
 - `/production`: setup production code guide
 - `/research`: long horizon task guide
 - `/survey`: position a work on knowledge frontier (usually research work)

@@ -27,23 +27,26 @@ picked() { [ "$ALL" -eq 0 ] || [ -n "${WANT[$1]:-}" ]; }
 # skills saddler no longer ships, left behind by an earlier install
 rm -rf "$SKILLS/mathguide"
 rm -rf "$SKILLS/optimize"
+rm -rf "$SKILLS/evalguide"
+rm -rf "$SKILLS/codeguide"
+rm -rf "$SKILLS/fileguard"
 
-# guard's shell scripts and registry, which run outside the project, and forkshell in ~/.bashrc;
+# forkify's shell scripts and registry, which run outside the project, and forkshell in ~/.bashrc;
 # the registry is replaced, the previous one kept as whitelist.txt.old when it differs
-if picked guard; then
+if picked forkify; then
     SADDLER="$HOME/.claude/saddler"
     BOX="$HOME/.claude/sandbox"
     mkdir -p "$SADDLER" "$BOX"
     for NAME in sandbox whitelist publish requestcheckpoint forkshell statusline; do
-        install -m 755 "$SRC/guard/$NAME.sh" "$SADDLER/$NAME.sh"
+        install -m 755 "$SRC/forkify/$NAME.sh" "$SADDLER/$NAME.sh"
     done
     rm -f "$SADDLER/gitlock.sh" "$SADDLER/gitwrap.sh" "$SADDLER/overlayowner.sh" "$SADDLER/overlayfork.sh" "$SADDLER/checkpoint.sh" "$SADDLER/allowlist.sh"
-    if [ -e "$BOX/whitelist.txt" ] && ! cmp -s "$SRC/guard/whitelist.txt" "$BOX/whitelist.txt"; then
+    if [ -e "$BOX/whitelist.txt" ] && ! cmp -s "$SRC/forkify/whitelist.txt" "$BOX/whitelist.txt"; then
         cp "$BOX/whitelist.txt" "$BOX/whitelist.txt.old"
         echo "kept the previous whitelist as $BOX/whitelist.txt.old"
     fi
-    cp "$SRC/guard/whitelist.txt" "$BOX/whitelist.txt"
-    echo "installed guard scripts -> $SADDLER"
+    cp "$SRC/forkify/whitelist.txt" "$BOX/whitelist.txt"
+    echo "installed forkify scripts -> $SADDLER"
 
     # forkshell in ~/.bashrc, as one marked block replaced on every run; writing through the path keeps a symlink
     BASHRC="$HOME/.bashrc"

@@ -51,38 +51,40 @@ class InstallTest(unittest.TestCase):
         box = self.home / ".claude" / "sandbox"
         box.mkdir(parents=True)
         (box / "whitelist.txt").write_text("ro /mine\n")
-        self.install("fileguard")
-        repo = (INSTALL.parent / "fileguard" / "whitelist.txt").read_text()
+        self.install("forkify")
+        repo = (INSTALL.parent / "forkify" / "whitelist.txt").read_text()
         self.assertEqual((box / "whitelist.txt").read_text(), repo)
         self.assertEqual((box / "whitelist.txt.old").read_text(), "ro /mine\n")
         (box / "whitelist.txt.old").unlink()
-        self.install("fileguard")
+        self.install("forkify")
         self.assertFalse((box / "whitelist.txt.old").exists())
 
     def testnamed(self) -> None:
         skills = self.home / "skills"
-        self.install("codeguide")
-        self.assertEqual([path.name for path in skills.iterdir()], ["codeguide"])
+        self.install("production")
+        self.assertEqual([path.name for path in skills.iterdir()], ["production"])
         self.assertFalse((self.home / ".claude" / "saddler").exists())
         self.assertFalse(self.bashrc.exists())
-        (skills / "codeguide" / "SKILL.md").write_text("old\n")
-        self.install("codeguide")
-        self.assertNotEqual((skills / "codeguide" / "SKILL.md").read_text(), "old\n")
-        self.install("fileguard")
+        (skills / "production" / "SKILL.md").write_text("old\n")
+        self.install("production")
+        self.assertNotEqual((skills / "production" / "SKILL.md").read_text(), "old\n")
+        self.install("forkify")
         self.assertTrue((self.home / ".claude" / "saddler" / "sandbox.sh").exists())
         self.assertIn(BEGIN, self.bashrc.read_text())
 
     def testunknown(self) -> None:
         with self.assertRaises(subprocess.CalledProcessError):
-            self.install("codeguide", "nosuch")
+            self.install("production", "nosuch")
         self.assertFalse((self.home / "skills").exists())
         self.assertFalse(self.bashrc.exists())
 
     def teststale(self) -> None:
-        stale = self.home / "skills" / "mathguide"
-        stale.mkdir(parents=True)
-        self.install("codeguide")
-        self.assertFalse(stale.exists())
+        names = ("mathguide", "optimize", "evalguide", "codeguide", "fileguard")
+        for name in names:
+            (self.home / "skills" / name).mkdir(parents=True)
+        self.install("production")
+        for name in names:
+            self.assertFalse((self.home / "skills" / name).exists())
 
 
 if __name__ == "__main__":

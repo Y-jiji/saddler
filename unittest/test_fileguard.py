@@ -1,4 +1,4 @@
-"""Correctness tests for the fileguard hooks and sandbox.sh."""
+"""Correctness tests for the forkify hooks and sandbox.sh."""
 
 import fcntl
 import json
@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Final
 
 REPO: Final = Path(__file__).resolve().parent.parent
-FILEGUARD: Final = REPO / "fileguard"
+FILEGUARD: Final = REPO / "forkify"
 HOOK: Final = FILEGUARD / "pretoolusewrite.py"
 SCRIPTS: Final = ("sandbox.sh", "whitelist.sh", "publish.sh", "requestcheckpoint.sh", "forkshell.sh")
 WRAPPER: Final = "source /dev/null 2>/dev/null || true && eval '%s' < /dev/null"

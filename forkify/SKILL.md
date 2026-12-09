@@ -1,5 +1,5 @@
 ---
-name: fileguard
+name: forkify
 description: sandbox Bash, give every session and subagent its own view of this project, and publish their commits as branches
 disable-model-invocation: true
 ---

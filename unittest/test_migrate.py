@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Final
 
 REPO: Final = Path(__file__).resolve().parent.parent
-FILEGUARD: Final = REPO / "fileguard"
+FILEGUARD: Final = REPO / "forkify"
 MIGRATE: Final = FILEGUARD / "migrate.py"
 HOOKS: Final = ("pretoolusewrite.py", "sessionstartsandbox.py")
 GUARD: Final = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/pretoolusewrite.py" || exit 2'
@@ -150,13 +150,13 @@ class MigrateTest(unittest.TestCase):
         self.assertFalse((folder / ".claude" / "hooks").exists())
 
     def testowncopy(self) -> None:
-        folder = self.project("clone", {"hooks": {"SessionEnd": [entry("bash fileguard/subagentstop.sh", 110)]}})
+        folder = self.project("clone", {"hooks": {"SessionEnd": [entry("bash forkify/subagentstop.sh", 110)]}})
         text = (folder / ".claude" / "settings.json").read_text()
-        (folder / "fileguard").mkdir()
-        (folder / "fileguard" / "migrate.py").write_text("older\n")
+        (folder / "forkify").mkdir()
+        (folder / "forkify" / "migrate.py").write_text("older\n")
         output = self.runscript("--apply")
         self.assertIn("pull it", output)
-        self.assertEqual((folder / "fileguard" / "migrate.py").read_text(), "older\n")
+        self.assertEqual((folder / "forkify" / "migrate.py").read_text(), "older\n")
         self.assertEqual((folder / ".claude" / "settings.json").read_text(), text)
 
     def testinstalled(self) -> None:
@@ -195,7 +195,7 @@ class MigrateTest(unittest.TestCase):
         self.git(folder, "commit", "-qm", "hooks")
         (folder / "a.txt").write_text("two\n")
         self.runscript("--apply")
-        self.assertEqual(self.git(folder, "log", "-1", "--format=%s"), "chore(.claude): update fileguard hooks")
+        self.assertEqual(self.git(folder, "log", "-1", "--format=%s"), "chore(.claude): update forkify hooks")
         self.assertEqual(self.git(folder, "status", "--porcelain"), "M a.txt")
 
     def testbranch(self) -> None:

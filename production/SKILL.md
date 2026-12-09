@@ -1,5 +1,5 @@
 ---
-name: codeguide
+name: production
 description: set up software engineering instructions for this project
 disable-model-invocation: true
 ---
@@ -20,13 +20,13 @@ Do these in order:
      language; TSX and SVELTE also select TYPESCRIPT, CUDA also selects CPP
    - inside a copied language block, an `**Extension (X)**` block only if X is selected
    - every line of `GIT.md` if its answer is `Yes`
-4. Put the text into `<project>/CLAUDE.md`:
-   replace what is between them when they are there, otherwise append both lines with the text between them at the
-   end, creating the file if missing.
+4. Put the text into `<project>/CLAUDE.md`, creating the file if missing. A section is a `# ` header line and every
+   line up to the next `# ` header line or the end of the file. For each section of the text, find the section of
+   `CLAUDE.md` with the same header line whose other lines are mostly lines of `PRODUCTION.md` or `GIT.md`: replace it
+   when found, otherwise append the section at the end.
 
 Rules:
-- Copy exact lines from `PRODUCTION.md` and `GIT.md` and only from them, besides the two marker lines
-  and the kept `# Domain Terminology` rows.
+- Copy exact lines from `PRODUCTION.md` and `GIT.md` and only from them.
   Do not invent, reword or reorder.
-- Leave every line of `CLAUDE.md` outside the markers as it is.
+- Leave every other line of `CLAUDE.md` as it is.
 - Do not copy the files into the project, and do not add `@PRODUCTION.md` or `@GIT.md`.

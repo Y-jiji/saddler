@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bring every project under a folder up to date with the current fileguard hooks.
+"""Bring every project under a folder up to date with the current forkify hooks.
 
 Each git repository root holding .claude is a project. Compare its hook entries and
 hook files with the ones beside this file, fix what differs, and commit those .claude
@@ -24,7 +24,7 @@ NEW: Final = ("pretoolusewrite.py", "sessionstartsandbox.py")
 SCRIPTS: Final = ("sandbox.sh", "whitelist.sh", "publish.sh", "requestcheckpoint.sh", "forkshell.sh",
            "statusline.sh")
 SKIP: Final = ("node_modules", "target")
-COMMIT: Final = "chore(.claude): update fileguard hooks"
+COMMIT: Final = "chore(.claude): update forkify hooks"
 SESSION_START: Final = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/sessionstartsandbox.py"'
 WRITE_GUARD: Final = 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/pretoolusewrite.py" || exit 2'
 MATCHER: Final = "Agent|Bash|Monitor|Write|Edit|NotebookEdit|Read|Grep|Glob"
@@ -136,16 +136,16 @@ def commit(project: Path, paths: list[Path], apply: bool) -> str:
 
 def migrate(project: Path, apply: bool) -> list[str]:
     """What updating one project does, one line per action, and with apply also
-    does it; empty when it is current or does not use fileguard. SHAME(TALLFUNC)"""
+    does it; empty when it is current or does not use forkify. SHAME(TALLFUNC)"""
     here = Path(__file__).resolve().parent
-    own = project / "fileguard"
+    own = project / "forkify"
     if (own / Path(__file__).name).is_file():
         if own.resolve() == here:
             return []
         files = [p.name for p in here.iterdir() if p.is_file()]
         differ = sorted(name for name in files
                         if not (own / name).is_file() or not filecmp.cmp(here / name, own / name, shallow=False))
-        return ["fileguard/ differs from this copy, pull it: " + ", ".join(differ)] if differ else []
+        return ["forkify/ differs from this copy, pull it: " + ", ".join(differ)] if differ else []
     actions = []
     path = project / ".claude" / "settings.json"
     local = project / ".claude" / "settings.local.json"
@@ -185,7 +185,7 @@ def migrate(project: Path, apply: bool) -> list[str]:
                   or not filecmp.cmp(here / name, hooksdir / name, shallow=False)]
         actions += ["copy %s to .claude/hooks/" % name for name in copies]
         if register(settings):
-            actions.append("register the missing fileguard hook entries")
+            actions.append("register the missing forkify hook entries")
     changed = [hooksdir / name for name in copies] + stale
     if json.dumps(settings, sort_keys=True) != before:
         changed.append(path)

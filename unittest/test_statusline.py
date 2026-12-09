@@ -1,4 +1,4 @@
-"""Correctness tests for fileguard's statusline.sh."""
+"""Correctness tests for forkify's statusline.sh."""
 
 import json
 import os
@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from typing import Final
 
-SCRIPT: Final = Path(__file__).resolve().parent.parent / "fileguard" / "statusline.sh"
+SCRIPT: Final = Path(__file__).resolve().parent.parent / "forkify" / "statusline.sh"
 PLAIN: Final = "1.3k @ ~/my proj (main)\n"
 FORKED: Final = "1.3k @ ~/my proj (session-abc)\n"
 

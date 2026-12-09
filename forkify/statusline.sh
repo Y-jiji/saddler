@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code status line: <TOKEN COUNT> @ <FOLDER> (session-<SESSION>)
-# A session without its fileguard folder shows (<BRANCH>) instead.
+# A session without its forkify folder shows (<BRANCH>) instead.
 
 input=$(cat)
 
