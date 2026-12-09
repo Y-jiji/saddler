@@ -9,9 +9,9 @@ To install: `bash install.sh [NAME...]`, every skill or only the named ones
 To invoke: in claude code, run:
 - `/forkify`: give every session and subagent isolated view of the project
 - `/production`: setup production code guide
-- `/research`: long horizon task guide
+- `/longhorizon`: long horizon task guide
 - `/survey`: position a work on knowledge frontier (usually research work)
-- `/ui`: ui design assets, applicable to illustrations, plots and applications
+- `/fig`: academic figure, applicable to illustrations, plots and applications
 
 # Design
 
