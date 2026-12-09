@@ -3,6 +3,7 @@
 # Install every folder holding a SKILL.md as a personal Claude Code skill
 # (hard copy, no symlink), or only the skills named by their SKILL.md name;
 # a named skill is overwritten without asking.
+# A run without NAME also installs SYSTEM.md as ~/.claude/SYSTEM.md.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,6 +32,17 @@ rm -rf "$SKILLS/evalguide"
 rm -rf "$SKILLS/codeguide"
 rm -rf "$SKILLS/fileguard"
 rm -rf "$SKILLS/ui"
+
+# SYSTEM.md to ~/.claude, on a run without NAME; the previous one kept as SYSTEM.md.old when it differs
+if [ "$ALL" -eq 0 ]; then
+    mkdir -p "$HOME/.claude"
+    if [ -e "$HOME/.claude/SYSTEM.md" ] && ! cmp -s "$SRC/SYSTEM.md" "$HOME/.claude/SYSTEM.md"; then
+        cp "$HOME/.claude/SYSTEM.md" "$HOME/.claude/SYSTEM.md.old"
+        echo "kept the previous SYSTEM.md as $HOME/.claude/SYSTEM.md.old"
+    fi
+    cp "$SRC/SYSTEM.md" "$HOME/.claude/SYSTEM.md"
+    echo "installed SYSTEM.md -> $HOME/.claude/SYSTEM.md"
+fi
 
 # forkify's shell scripts and registry, which run outside the project, and forkshell in ~/.bashrc;
 # the registry is replaced, the previous one kept as whitelist.txt.old when it differs
