@@ -1,0 +1,13 @@
+TrueType-outline copies of the bundled house faces, embedded (as fontSource) in every .drawio the ui skill writes.
+
+Why: drawio exports PDF through Chromium, which writes CFF-outline (.otf) fonts as Type 3, which some paper checkers
+reject, and TrueType-outline fonts as CID TrueType. These files are the same faces with the outlines converted;
+the .otf originals one level up stay the reference for every rendering check (fonts.conf ignores this folder).
+
+Built by build-ttf.py (fontTools cu2qu, max error 1 font unit = 1/1000 em, contours reversed to TrueType winding, lsb set
+to each outline's xMin). Unchanged: family and PostScript names, cmap, glyph order, advance widths, kerning and all
+other tables. Checked: every glyph's bounding box within 0.9/1000 em of the original.
+
+  texgyre{adventor,cursor,heros,termes}-{regular,bold}.ttf  from TeX Gyre .otf  (GUST Font License, ../GUST-FONT-LICENSE.txt;
+                                                            LPPL 1.3c; the font names are kept, the file names differ)
+  Inconsolatazi4-{Regular,Bold}.ttf                        from Inconsolatazi4 .otf (SIL OFL 1.1, ../OFL.txt)
