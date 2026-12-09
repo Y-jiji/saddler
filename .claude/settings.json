@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/fileguard/sessionstartsandbox.py\"",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/forkify/sessionstartsandbox.py\"",
             "timeout": 10
           }
         ]
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/fileguard/pretoolusewrite.py\" || exit 2",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/forkify/pretoolusewrite.py\" || exit 2",
             "timeout": 110
           }
         ]
