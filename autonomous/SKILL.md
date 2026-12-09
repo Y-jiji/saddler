@@ -4,7 +4,7 @@ description: achieve a task using an AND-OR tree
 disable-model-invocation: true
 ---
 
-Tool: `uv run aglist.py` helps reach each goal. 
+Tool: `uv run mdst.py` helps reach each goal. 
 
 Each `G` node is a goal. 
 Each `A` node is an approach / trial towards a goal. 
