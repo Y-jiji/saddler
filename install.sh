@@ -30,6 +30,7 @@ rm -rf "$SKILLS/optimize"
 rm -rf "$SKILLS/evalguide"
 rm -rf "$SKILLS/codeguide"
 rm -rf "$SKILLS/fileguard"
+rm -rf "$SKILLS/ui"
 
 # forkify's shell scripts and registry, which run outside the project, and forkshell in ~/.bashrc;
 # the registry is replaced, the previous one kept as whitelist.txt.old when it differs
@@ -69,7 +70,7 @@ for NAME in "${NAMES[@]}"; do
     if [ -e "$DEST" ]; then
         if [ "$ALL" -eq 0 ]; then
             printf 'overwrite %s? [y/N] ' "$DEST"
-            read -r reply
+            read -r reply || reply=
             case "$reply" in [yY]*) ;; *) echo "skipped $NAME"; continue;; esac
         fi
         rm -rf "$DEST"
