@@ -31,14 +31,14 @@ Before it acts, every command marks `[@]` each item past due and prints
 `mdst: TAG timed out; continue G<n> from <commit>` on stderr, even when the command is then refused.
 
 ```
-- G1[~]@2a363e5 Ship the tool
-    - A1[~]<2026-12-10T18:00:00 Python CLI
-        - G2[✓]@5c0ffee<2026-12-10T17:00:00 Parser
-            - A2[✓]<2026-12-10T16:30:00 Recursive descent
-        - G3[~]@5c0ffee<2026-12-10T17:30:00 Edit operations
-            - E2[✗]<2026-12-10T17:10:00 Show the list format cannot hold edits
-            - A3[@]<2026-12-10T17:20:00 Patch lines in place
-    - E1+1h Show no CLI can reach the file
+- G1[~]@2a363e5 Optimize for 10x throughput
+    - A1[~]<2026-12-10T18:00:00 Optimize `fn vectorize` and `fn parse` by reducing redundant data movement. 
+        - G2[✓]@5c0ffee<2026-12-10T17:00:00 Show majority of cycles in `fn vectorize` and `fn parse` are wasted on data movement. 
+            - A2[✓]<2026-12-10T16:30:00 Run `perf ...` on test server
+        - G3[✓]@5c0ffee<2026-12-10T17:30:00 Implement zero copy data movement
+            - A3[@]<2026-12-10T17:10:00 Implement unaligned masked load and verify
+            - E2[✗]<2026-12-10T17:20:00 Show data movement cannot be removed using oracle load
+            - A4[✓]<2026-12-10T17:25:00 Remove prefetch and implement masked load
 ```
 
 Rules:
