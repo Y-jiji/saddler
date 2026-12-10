@@ -1,7 +1,6 @@
 ---
 name: autonomous
-description: achieve a task using an AND-OR tree
-disable-model-invocation: true
+description: structured ledger for autonomous tasks. trigger when on goal start, update or goal not reached. 
 ---
 
 Work the task the user gave with `/autonomous` as a search tree kept in one file. First ask the user for the file's
