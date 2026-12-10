@@ -2,7 +2,8 @@
 """Read and append to a markdown search tree: the AND-OR tree of SKILL.md as a nested list, with one-way
 marks [~], [✓] and [✗].
 
-usage: mdst.py init FILE TITLE | show FILE [TAG] | add FILE PARENT KIND TITLE | start FILE TAG | mark FILE TAG ✓|✗
+usage: mdst.py init FILE TITLE | show FILE [TAG] | add FILE PARENT KIND TITLE | start FILE TAG [COMMIT]
+       | mark FILE TAG ✓|✗ [COMMIT]
 """
 
 from __future__ import annotations
@@ -17,7 +18,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Final, TypeAlias
 
-ITEM: Final = re.compile(r"((?:    )*)- ([GAE])(\d+)(\[~\]|\[✓\]|\[✗\])? (\S.*)")
+ITEM: Final = re.compile(r"((?:    )*)- ([GAE])(\d+)(\[~\]|\[✓\]|\[✗\])?(?:@([0-9a-f]{7,64}))? (\S.*)")
+COMMIT: Final = re.compile(r"[0-9a-f]{7,64}")
 INDENT: Final = "    "
 
 
@@ -26,7 +28,7 @@ class ListError(Exception):
 
 
 class Status(Enum):
-    """An item's mark, moving only forward: open, [~] started (A and E only), then [✓] or [✗]."""
+    """An item's mark, moving only forward: open, [~] started, then [✓] or [✗]."""
 
     OPEN = ""
     WORK = "[~]"
@@ -51,6 +53,7 @@ class Goal:
     ident: int
     title: str
     state: Status
+    stamp: str
     items: list[Approach | Invalidation]
 
 
@@ -97,35 +100,50 @@ class GoalTree:
         """Append an open child of KIND under reachable PARENT, as attach allows; ListError when PARENT
         is a started A or E; return its tag."""
         node = self.reach(parent)[-1]
-        if node.state is Status.WORK:
+        if not isinstance(node, Goal) and node.state is Status.WORK:
             raise ListError(f"{parent} is started and takes no more children")
-        child = newitem(kind, self.nextfree.get(kind, 0), checktitle(title), Status.OPEN)
+        child = newitem(kind, self.nextfree.get(kind, 0), checktitle(title), Status.OPEN, "")
         attach(node, child)
         self.nextfree[kind] += 1
         return tagof(child)
 
-    def start(self, tag: str) -> None:
-        """Mark reachable TAG [~]; ListError unless it is an open A or E."""
-        item = self.reach(tag)[-1]
+    def start(self, tag: str, commit: str) -> None:
+        """Mark reachable TAG [~]; ListError unless it is an open A or E. The first under a G writes COMMIT
+        as the G's stamp and marks the G [~]; a later one takes an empty COMMIT."""
+        trail = self.reach(tag)
+        item = trail[-1]
         if isinstance(item, Goal) or item.state is not Status.OPEN:
             raise ListError(f"{tag} is not an open A or E")
+        goal = trail[-2]
+        if goal.stamp and commit:
+            raise ListError(f"{tagof(goal)} already starts from {goal.stamp}: start {tag} without a commit")
+        if not goal.stamp:
+            goal.stamp, goal.state = checkcommit(commit), Status.WORK
         item.state = Status.WORK
 
-    def mark(self, tag: str, status: Status) -> None:
+    def mark(self, tag: str, status: Status, commit: str) -> str:
         """Mark reachable TAG [✓] when it is a started A or E holding no G, or [✗] when it is such an E;
-        then set each ancestor to its verdict, up to the first left undecided."""
+        then set each ancestor to its verdict, up to the first left undecided. An A's [✓] writes COMMIT as
+        the stamp of each G that passes; an E's mark takes an empty COMMIT and returns its G's stamp."""
         trail = self.reach(tag)
         item = trail[-1]
         leaf = not isinstance(item, Goal) and item.state is Status.WORK and not item.items
         if not leaf or not (status is Status.PASS or status is Status.FAIL and isinstance(item, Invalidation)):
             raise ListError(f"{tag} takes no {status.value or 'open'} mark: [✓] needs a started leaf A or E, "
                             "[✗] a started leaf E")
+        if isinstance(item, Invalidation) and commit:
+            raise ListError(f"{tag} is an E and takes no commit")
+        if isinstance(item, Approach):
+            commit = checkcommit(commit)
         item.state = status
         for parent in reversed(trail[:-1]):
             implied = verdict(parent)
             if implied is Status.OPEN:
                 break
             parent.state = implied
+            if isinstance(parent, Goal) and implied is Status.PASS:
+                parent.stamp = commit
+        return trail[-2].stamp if isinstance(item, Invalidation) else ""
 
     def show(self, tag: str) -> str:
         """TAG's ancestor lines, then TAG's subtree, each at its depth in the file."""
@@ -157,10 +175,12 @@ def parse(text: str) -> GoalTree:
             raise ListError(f"line {number}: {tag} indented more than one step below its parent")
         if tag in seen:
             raise ListError(f"line {number}: {tag} is a duplicate")
+        if match[5] and kind != "G":
+            raise ListError(f"line {number}: {tag} is not a G and takes no commit")
         seen.add(tag)
         nextfree[kind] = max(nextfree[kind], ident + 1)
         del trail[depth:]
-        node = newitem(kind, ident, match[5], Status(match[4] or ""))
+        node = newitem(kind, ident, match[6], Status(match[4] or ""), match[5] or "")
         if not trail:
             if root is not None or not isinstance(node, Goal):
                 raise ListError(f"line {number}: {tag} is a second root or a root that is not a G")
@@ -179,18 +199,22 @@ def parse(text: str) -> GoalTree:
 
 def audit(item: Item) -> None:
     """ListError unless, in ITEM's subtree, each mark equals a decided verdict, or, with no verdict, is open,
-    [~] on an A or E, [✓] on a leaf A, or [✓]/[✗] on a leaf E; and an open A or E holds only open childless G's."""
+    [~] on an A or E, [✓] on a leaf A, or [✓]/[✗] on a leaf E; and an open A or E holds only open childless G's.
+    A G has a stamp exactly when an A or E under it is not open, and is [~] exactly when it has a stamp and no
+    verdict."""
     implied, leaf = verdict(item), not item.items
     if implied is not Status.OPEN:
         allowed = {implied}
     elif isinstance(item, Goal):
-        allowed = {Status.OPEN}
+        allowed = {Status.WORK if item.stamp else Status.OPEN}
     elif isinstance(item, Approach):
         allowed = {Status.OPEN, Status.WORK, Status.PASS} if leaf else {Status.OPEN, Status.WORK}
     else:
         allowed = {Status.OPEN, Status.WORK, Status.PASS, Status.FAIL} if leaf else {Status.OPEN, Status.WORK}
     if item.state not in allowed:
         raise ListError(f"{tagof(item)} cannot be {item.state.value or 'open'} with its children")
+    if isinstance(item, Goal) and bool(item.stamp) != any(child.state is not Status.OPEN for child in item.items):
+        raise ListError(f"{tagof(item)} must have a commit exactly when an A or E under it is started")
     if not isinstance(item, Goal) and item.state is Status.OPEN and any(
             child.state is not Status.OPEN or child.items for child in item.items):
         raise ListError(f"{tagof(item)} is not started, so its G's take no children or marks")
@@ -212,10 +236,10 @@ def verdict(item: Item) -> Status:
     return Status.PASS if item.items and all(child.state is Status.PASS for child in item.items) else Status.OPEN
 
 
-def newitem(kind: str, ident: int, title: str, state: Status) -> Item:
+def newitem(kind: str, ident: int, title: str, state: Status, stamp: str) -> Item:
     """A childless G, A or E by KIND; ListError for another KIND."""
     if kind == "G":
-        return Goal(ident, title, state, [])
+        return Goal(ident, title, state, stamp, [])
     if kind == "A":
         return Approach(ident, title, state, [])
     if kind == "E":
@@ -242,7 +266,8 @@ def tagof(item: Item) -> str:
 
 def lines(item: Item, depth: int) -> list[str]:
     """The item lines of ITEM's subtree, ITEM at DEPTH."""
-    head = f"{INDENT * depth}- {tagof(item)}{item.state.value} {item.title}"
+    stamp = f"@{item.stamp}" if isinstance(item, Goal) and item.stamp else ""
+    head = f"{INDENT * depth}- {tagof(item)}{item.state.value}{stamp} {item.title}"
     return [head, *(row for child in item.items for row in lines(child, depth + 1))]
 
 
@@ -251,6 +276,13 @@ def checktitle(title: str) -> str:
     if len(title.strip().splitlines()) != 1:
         raise ListError("a title must be one non-empty line")
     return title.strip()
+
+
+def checkcommit(commit: str) -> str:
+    """COMMIT; ListError unless it is 7 to 64 lowercase hex digits."""
+    if COMMIT.fullmatch(commit) is None:
+        raise ListError(f"{commit!r} is not a commit: 7 to 64 lowercase hex digits")
+    return commit
 
 
 def applyfile(path: Path, change: Callable[[GoalTree], str]) -> str:
@@ -272,7 +304,7 @@ def applyfile(path: Path, change: Callable[[GoalTree], str]) -> str:
 def main(argv: list[str]) -> int:
     """Run one command; on a usage error print the module docstring and return 2, and print
     a ListError as `mdst: ...` to stderr and return 1."""
-    arity = {"init": (2, 2), "show": (1, 2), "add": (4, 4), "start": (2, 2), "mark": (3, 3)}
+    arity = {"init": (2, 2), "show": (1, 2), "add": (4, 4), "start": (2, 3), "mark": (3, 4)}
     if not argv or argv[0] not in arity or not arity[argv[0]][0] <= len(argv) - 1 <= arity[argv[0]][1]:
         print(__doc__, file=sys.stderr)
         return 2
@@ -280,7 +312,7 @@ def main(argv: list[str]) -> int:
     marks = {"✓": Status.PASS, "✗": Status.FAIL}
     try:
         if command == "init":
-            text = GoalTree(Goal(1, checktitle(rest[0]), Status.OPEN, []), {"G": 2, "A": 1, "E": 1}).render()
+            text = GoalTree(Goal(1, checktitle(rest[0]), Status.OPEN, "", []), {"G": 2, "A": 1, "E": 1}).render()
             with path.open("x", encoding="utf-8") as file:
                 file.write(text)
             output = ""
@@ -290,11 +322,11 @@ def main(argv: list[str]) -> int:
         elif command == "add":
             output = applyfile(path, lambda tree: tree.add(rest[0], rest[1], rest[2]))
         elif command == "start":
-            output = applyfile(path, lambda tree: tree.start(rest[0]) or "")
+            output = applyfile(path, lambda tree: tree.start(rest[0], rest[1] if len(rest) > 1 else "") or "")
         elif rest[1] not in marks:
             raise ListError("a mark is ✓ or ✗")
         else:
-            output = applyfile(path, lambda tree: tree.mark(rest[0], marks[rest[1]]) or "")
+            output = applyfile(path, lambda tree: tree.mark(rest[0], marks[rest[1]], rest[2] if len(rest) > 2 else ""))
     except (ListError, OSError) as error:
         print(f"mdst: {error}", file=sys.stderr)
         return 1
