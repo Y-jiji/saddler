@@ -1,12 +1,12 @@
 ---
 name: autonomous
-description: achieve a task using an AND-OR tree
-disable-model-invocation: true
+description: structured ledger for autonomous tasks. trigger when on goal start, update or goal not reached. 
 ---
 
 Work the task the user gave with `/autonomous` as a search tree kept in one file. First ask the user for the file's
 path. If the file exists, `show` it and resume; otherwise `init` it with the task as G1. For an open goal, add
 approaches (A) that could reach it and invalidations (E) that could prove it impossible. Each A is one complete version.
+Each test or profile you run is a G under the A or E it serves, and every run is journaled in a commit.
 The first A or E started under a G writes the current commit on the G; reset the code to the G's commit before
 starting another A or E and whenever an E closes. Give an A or E all its goals, then `start` it and work below it.
 Finish a leaf A by committing and marking it `✓` with that commit, which goes on each G it completes; the tool
@@ -43,6 +43,11 @@ Before it acts, every command marks `[@]` each item past due and prints
 
 Rules:
 - A `G` is a goal, an `A` an approach towards its parent G, an `E` an attempt to show its parent G cannot succeed.
+- Getting a test result is a goal. Each test, profile or benchmark run is a G under the A or E it serves, titled with
+  the command and the result needed, like `cargo test passes` or `Profile cargo bench lex`. A leaf A under that G
+  runs the command. Run no test outside such an A.
+- Commit after every run, passing or failing, as an empty commit when nothing changed, with message
+  `<A tag>: <command> => <result>`. Mark the A `[✓]` with the commit of the run whose result meets its G.
 - A G holds A's and E's; an A or E holds G's and needs all of them; the root is one G. An E never sits directly
   under an A: to fail an approach, invalidate one of its goals.
 - No mark means open, `[~]` started, `[✓]` succeeded, `[✗]` failed, `[@]` timed out. Marks only move forward, titles
@@ -62,8 +67,8 @@ Rules:
   G's is `[@]`; a G stays live when an A or E under it times out.
 - A leaf A cannot fail. If it does not work, leave it `[~]` and add another A or an E to its goal.
 - When an A or E times out, add another A or E to its G; do not continue the old one.
-- A started A or E takes no new children, so add its G's before `start`. Start an A or E before working on
-  anything below it.
+- A started A or E takes no new children, so add its G's, test G's included, before `start`. Start an A or E before
+  working on anything below it.
 - A `[✓]`, `[✗]` or `[@]` item freezes everything under it: nobody works there.
 - Mark `[✓]` only after checking the result: a passing test, a command's output, or a source you can cite.
 - Commit the tree file with your work when it is inside the project.
