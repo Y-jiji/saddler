@@ -72,6 +72,18 @@ class InstallTest(unittest.TestCase):
         self.assertTrue((self.home / ".claude" / "saddler" / "sandbox.sh").exists())
         self.assertIn(BEGIN, self.bashrc.read_text())
 
+    def testsys(self) -> None:
+        claude = self.home / ".claude"
+        claude.mkdir()
+        (claude / "SYSTEM.md").write_text("mine\n")
+        self.install("sys")
+        self.assertEqual((claude / "SYSTEM.md").read_text(), (INSTALL.parent / "SYSTEM.md").read_text())
+        self.assertEqual((claude / "SYSTEM.md.old").read_text(), "mine\n")
+        self.assertFalse((self.home / "skills").exists())
+        (claude / "SYSTEM.md").unlink()
+        self.install("production")
+        self.assertFalse((claude / "SYSTEM.md").exists())
+
     def testunknown(self) -> None:
         with self.assertRaises(subprocess.CalledProcessError):
             self.install("production", "nosuch")

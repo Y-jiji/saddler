@@ -4,7 +4,7 @@
 
 # Saddler: Per-Project Harness Setup Wizard
 
-To install: `bash install.sh [NAME...]`, every skill or only the named ones
+To install: `bash install.sh [NAME...]`, every skill and SYSTEM.md, or only the named ones (`sys` names SYSTEM.md)
 
 To invoke: in claude code, run:
 - `/forkify`: give every session and subagent isolated view of the project

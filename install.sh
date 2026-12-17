@@ -3,7 +3,7 @@
 # Install every folder holding a SKILL.md as a personal Claude Code skill
 # (hard copy, no symlink), or only the skills named by their SKILL.md name;
 # a named skill is overwritten without asking.
-# A run without NAME also installs SYSTEM.md as ~/.claude/SYSTEM.md.
+# NAME sys, or a run without NAME, installs SYSTEM.md as ~/.claude/SYSTEM.md.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -19,7 +19,7 @@ for SKILL in "$SRC"/*/SKILL.md; do
     DIRS[$NAME]="$(dirname "$SKILL")"
 done
 for NAME in "$@"; do
-    [ -n "${DIRS[$NAME]:-}" ] || { echo "install.sh: no skill named $NAME" >&2; exit 1; }
+    [ -n "${DIRS[$NAME]:-}" ] || [ "$NAME" = sys ] || { echo "install.sh: no skill named $NAME" >&2; exit 1; }
     WANT[$NAME]=1
 done
 ALL=$#
@@ -33,8 +33,8 @@ rm -rf "$SKILLS/codeguide"
 rm -rf "$SKILLS/fileguard"
 rm -rf "$SKILLS/ui"
 
-# SYSTEM.md to ~/.claude, on a run without NAME; the previous one kept as SYSTEM.md.old when it differs
-if [ "$ALL" -eq 0 ]; then
+# SYSTEM.md to ~/.claude, on NAME sys or a run without NAME; the previous one kept as SYSTEM.md.old when it differs
+if picked sys; then
     mkdir -p "$HOME/.claude"
     if [ -e "$HOME/.claude/SYSTEM.md" ] && ! cmp -s "$SRC/SYSTEM.md" "$HOME/.claude/SYSTEM.md"; then
         cp "$HOME/.claude/SYSTEM.md" "$HOME/.claude/SYSTEM.md.old"
