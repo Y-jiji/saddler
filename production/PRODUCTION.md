@@ -42,6 +42,7 @@ To fix an error that happens in a critical action, the fix needs a separate sanc
         + Consider each field and each their published field/method, they must be used in at least one public method. 
     + Eliminate Rumination:
         + Apply taint analysis on data extracted from one object's method. 
+        + Note: if whether this method is called depends on tainted data, this is also rumination. 
         + This data should not come back to the same object without combining with data tainted by objects with same / longer lifetime. 
     + Ensure Unique Export:
         + To publish a type/function/etc., either re-export through the super module or publish a submodule directly, never both.
