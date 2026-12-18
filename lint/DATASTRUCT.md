@@ -3,8 +3,9 @@
 + **GENERAL**
     + foolproof object:
         + note: analyze obj's methods; if obj state taints data, mark the data as opaque
-        + note: a driver is given an obj with opaque state and a visible op stream {op_i(method, args)}
+        + note: an opaque value can be considered as a deterministic hash from (obj, method, args) and data's addr
         + note: assume a single thread and a single task
+        + note: a driver is given an obj with opaque state and a visible op stream {op_i(method, args)}
         + lint: given any new op, the driver can determine from the op stream whether it breaks a precondition or causes a panic on the current obj state
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
