@@ -1,5 +1,5 @@
 ---
-name: production
+name: lint
 description: set up software engineering instructions for this project
 disable-model-invocation: true
 ---

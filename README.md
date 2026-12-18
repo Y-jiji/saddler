@@ -8,7 +8,7 @@ To install: `bash install.sh [NAME...]`, every skill and SYSTEM.md, or only the 
 
 To invoke: in claude code, run:
 - `/forkify`: give every session and subagent isolated view of the project
-- `/production`: setup production code guide
+- `/lint`: setup production code guide
 - `/longhorizon`: long horizon task guide
 - `/survey`: position a work on knowledge frontier (usually research work)
 - `/fig`: academic figure, applicable to illustrations, plots and applications

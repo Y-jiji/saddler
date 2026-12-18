@@ -61,13 +61,13 @@ class InstallTest(unittest.TestCase):
 
     def testnamed(self) -> None:
         skills = self.home / "skills"
-        self.install("production")
-        self.assertEqual([path.name for path in skills.iterdir()], ["production"])
+        self.install("lint")
+        self.assertEqual([path.name for path in skills.iterdir()], ["lint"])
         self.assertFalse((self.home / ".claude" / "saddler").exists())
         self.assertFalse(self.bashrc.exists())
-        (skills / "production" / "SKILL.md").write_text("old\n")
-        self.install("production")
-        self.assertNotEqual((skills / "production" / "SKILL.md").read_text(), "old\n")
+        (skills / "lint" / "SKILL.md").write_text("old\n")
+        self.install("lint")
+        self.assertNotEqual((skills / "lint" / "SKILL.md").read_text(), "old\n")
         self.install("forkify")
         self.assertTrue((self.home / ".claude" / "saddler" / "sandbox.sh").exists())
         self.assertIn(BEGIN, self.bashrc.read_text())
@@ -81,20 +81,20 @@ class InstallTest(unittest.TestCase):
         self.assertEqual((claude / "SYSTEM.md.old").read_text(), "mine\n")
         self.assertFalse((self.home / "skills").exists())
         (claude / "SYSTEM.md").unlink()
-        self.install("production")
+        self.install("lint")
         self.assertFalse((claude / "SYSTEM.md").exists())
 
     def testunknown(self) -> None:
         with self.assertRaises(subprocess.CalledProcessError):
-            self.install("production", "nosuch")
+            self.install("lint", "nosuch")
         self.assertFalse((self.home / "skills").exists())
         self.assertFalse(self.bashrc.exists())
 
     def teststale(self) -> None:
-        names = ("mathguide", "optimize", "evalguide", "codeguide", "fileguard")
+        names = ("mathguide", "optimize", "evalguide", "codeguide", "fileguard", "production")
         for name in names:
             (self.home / "skills" / name).mkdir(parents=True)
-        self.install("production")
+        self.install("lint")
         for name in names:
             self.assertFalse((self.home / "skills" / name).exists())
 

@@ -32,6 +32,7 @@ rm -rf "$SKILLS/evalguide"
 rm -rf "$SKILLS/codeguide"
 rm -rf "$SKILLS/fileguard"
 rm -rf "$SKILLS/ui"
+rm -rf "$SKILLS/production"
 
 # SYSTEM.md to ~/.claude, on NAME sys or a run without NAME; the previous one kept as SYSTEM.md.old when it differs
 if picked sys; then
