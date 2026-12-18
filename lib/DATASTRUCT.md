@@ -2,7 +2,7 @@
 
 + **GENERAL**
     + sequence purity:
-        + applies to obj's implementation, not its callers; unclear cases are decided by the type's meaning; failures from hardware limits are exempt
+        + applies to obj's implementation, not its callers; decide unclear cases by the type's meaning; exempt failures from hardware limits
         + lint: for any driver, after each call on obj, (obj value, ret or panic) = pure func of the constructor call and the calls on obj so far; for any two constructor calls, later calls turn their obj values into each other, or neither into the other
         + note: an output parameter is part of ret; the pure func reads any other arg as its value at call time, as a reference by address only, or both, and may hash that address; obj args, functions too, have their own pure func
         + note: each ret of obj carries obj's taint; computations pass taint from inputs to outputs; values with obj's taint are opaque to drivers, not to obj's implementation: a driver only tests them for equality, by hash or directly, and passes them on; two rets are equal iff from one call, or from queries with equal obj, method name and args
