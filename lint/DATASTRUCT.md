@@ -5,7 +5,7 @@
         + note: analyze obj's methods; if obj state taints data, mark the data as opaque
         + note: a driver is given an obj with opaque state and a visible op stream {op_i(method, args)}
         + note: assume a single thread and a single task
-        + lint: given any new op, the driver can determine from the op stream whether it breaks a precondition on the current obj state
+        + lint: given any new op, the driver can determine from the op stream whether it breaks a precondition or cause a panic on the current obj state
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
@@ -29,9 +29,9 @@
         + `struct` / `enum` / `trait` / `type` name : descriptive `CamelCase` with no word count limit
         + `struct` field name : 1 or 2 word `flatcase`; per struct, fields all same length
         + `enum` variant name : 1 or 2 word `CamelCase`; per enum, variants all same length
-        + generics type should be abbrievated `CamelCase` like `Ty`
+        + generics type param should be abbrievated `CamelCase` like `Ty`
     + method and variables: 
-        + `fn`: 1 or 2 word `flatcase`
+        + `fn`: 1 or 2 word `flatcase` no need to same length
             + always use `/// ` before func, do not comment in func bodies <= 60 words
         + `let`: 1 or 2 word `flatcase`
 + **CPP**
@@ -42,23 +42,24 @@
         + `src/` and `include/` should have the same folder tree structure
     + module level declaration:
         + `namespace` name: one word, or two word `flatcase`
-        + constant name: 1 to 3 word `SNAKE_CAPITAL_CASE`, declared `constexpr`, `inline constexpr` in a header
-        + free function name: 1 to 3 word `snake_case`
+        + constant name: 1 to 3 word `FLATCASE`, declared `constexpr`, `inline constexpr` in a header
+        + free function name: 1 to 3 word `flatcase`
         + no mutable state at namespace scope or in `static` locals
-        + helpers used only in one `src/` file go in an unnamed `namespace { ... }` there, never `static`
-        + `#define` only where `constexpr` or a `template` cannot do it, named `SNAKE_CAPITAL_CASE` with the project name as first word
+        + `#define` only where `constexpr` or a `template` cannot do it, named `FLATCASE` with the project name as first word
     + type and type class: 
         + `class` / `concept` name: descriptive `CamelCase` with no word count limit
-        + `class` field name: 1 or 3 word `snake_case`; per class, fields all same length
-        + `class` / `concept` method name: 1 to 3 word `snake_case`
+        + `class` field name: 1 or 3 word `flatcase`; per class, fields all same length
+        + `class` / `concept` method name: 1 to 3 word `flatcase`; no need to same length
         + in `class` block, only declare member fields and methods, leave definition outside
         + `template <typename Ty>` prefer `CamelCase` abbrievation
     + comment: 
         + always use `/** */` before a function, follow doxygen style
-        + use labels to comment like `// [1] ...`, `// [2] ...`, ... in a function body's top-level indent
+        + use short labels to comment like `// [1] ...`  in a function body's top-level indent
+        + brief in sheet
     + **Extension (CUDA)**
         + file name (cu, cuh): `flatcase.{cu, cuh}`
-        + comment (function): a kernel documents its index layout, not its arithmetic
+        + comment (function): a kernel documents its index layout (input args, output args), 
+            + e.g. each block's shared memory at position `[i]` represents ...
 + **TYPESCRIPT**
     + file / module layout: 
         + file name: `kebab-case.ts`
