@@ -2,11 +2,11 @@
 
 + **GENERAL**
     + sequence purity:
-        + applies to obj's implementation, not its callers; judged by the type's meaning; hardware limits exempt
+        + applies to obj's implementation, not its callers; unclear cases are decided by the type's meaning; hardware limits exempt
         + lint: after each call on obj, (obj value, ret or panic) = pure func of the obj value its constructor gave and the calls on obj so far; calls turn any two values constructors give into each other, or neither into the other
         + note: an output parameter is part of ret; other args are values at call time, opaque references, or both, where opaque means tested only for equality, hash included; obj args, functions included, have their own pure func
         + note: rets passed back unchanged are opaque too, equal iff from the same call, or from queries with the same obj, method name and args
-        + lint: methods judge obj value themselves, reporting in ret, else by panic, so no code reads obj first to keep a call on it correct; code may branch on the judgement
+        + lint: every method judges obj value itself, so no code needs to read obj, except a method's report of its judgement, to keep a later call on obj correct; preferred: the report is in ret, not a panic
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
