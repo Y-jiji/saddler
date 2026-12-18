@@ -3,10 +3,10 @@
 + **GENERAL**
     + sequence purity:
         + applies to obj's implementation, not its callers; unclear cases are decided by the type's meaning; failures from hardware limits are exempt
-        + lint: after each call on obj, (obj value, ret or panic) = pure func of the obj value its constructor gave and the calls on obj so far; calls turn any two values constructors give into each other, or neither into the other
-        + note: an output parameter is part of ret; other args are values at call time, opaque references, or both, where opaque means tested only for equality, hash included; obj args, functions included, have their own pure func
-        + note: rets passed back unchanged are opaque too, equal iff from the same call, or from queries with the same obj, method name and args
-        + lint: every method judges obj value itself, so no code needs to read obj, except a method's report of its judgement, to keep a later call on obj correct; preferred: the report is in ret, not a panic
+        + lint: after each call on obj, (obj value, ret or panic) = pure func of the constructor call and the calls on obj so far; for any two constructor calls, later calls turn their obj values into each other, or neither into the other
+        + note: an output parameter is part of ret; other args are values at call time, opaque references, or both; the pure func tests opaque values only for equality, by hash or directly; obj args, functions too, have their own pure func
+        + note: each ret of obj carries obj's taint, and a computation passes the taint of its inputs to its output; values with obj's taint are opaque; two rets are equal iff they come from the same call, or from queries with the same obj, method name and args
+        + lint: every method judges obj value itself, so no code needs to read obj, except a method's report of its judgement, to keep a later call on obj correct; better still, no method panics
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
