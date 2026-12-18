@@ -15,10 +15,20 @@
     + unique export:
         + lint: to publish a type/function/etc., either re-export through the super module or publish a submodule directly, never both.
         + lint: only import function for ancestor's siblings in the file/module tree. 
-    + function lint: 
-        + lint: `>= 6 args` => `SHAME(MANYARG)`
-        + lint: `>= 50 lines` => `SHAME(TALLFUNC)`
-        + lint: `>= 120 chars` => `SHAME(WIDEFUNC)`
+    + comment: 
+        + struct/enum/trait/interface/... (type / abstract type):
+            + fields, generics, consts, and associated types should be in the block before it
+            + functions keeps their comments before their declaration (follow function convention)
+            + lint: `>= 6 generics` => `SHAME(MANYGENRICS)`
+            + lint: `>= 6 associated types` => `SHAME(MANYASSOCTYPES)`
+            + lint: `>= 6 associated const` => `SHAME(MANYCONST)`
+            + lint: `>= 12 fields` => `SHAME(MANYFIELDS)`
+        + function/const/... (impl / term): main comment block before signature
+            + main block: do not repeat comment already in type / abstract type
+            + in body: only use short noun phrases (< 5 words) to comment like `// [1] ...`
+            + lint: `>= 6 args` => `SHAME(MANYARG)`
+            + lint: `>= 50 lines` => `SHAME(TALLFUNC)`
+            + lint: `>= 120 chars` => `SHAME(WIDEFUNC)`
 + **RUST**
     + file / module layout: 
         + `mod` name: one word, or two word `flatcase`
@@ -33,8 +43,13 @@
         + generics type param should be abbrievated `CamelCase` like `Ty`
     + method and variables: 
         + `fn`: 1 or 2 word `flatcase` no need to same length
-            + always use `/// ` before func, do not comment in func bodies <= 60 words
         + `let`: 1 or 2 word `flatcase`
+    + comment: always use `/// `, fit below format
+        ```
+        /// **IDENT** ONE LINE DESC
+        /// - `IDENT` ONE LINE DESC
+        /// - `@return` ONE LINE DESC
+        ```
 + **CPP**
     + file / module layout: 
         + file name: `src/flatcase.{cpp, cc, cxx}` and `include/flatcase.{hpp, hh, hxx}`
@@ -54,13 +69,30 @@
         + in `class` block, only declare member fields and methods, leave definition outside
         + `template <typename Ty>` prefer `CamelCase` abbrievation
     + comment: 
-        + always use `/** */` before a function, follow doxygen style
-        + use short labels to comment like `// [1] ...`  in a function body's top-level indent
-        + brief in sheet
+        + always use `/** */`, follow doxygen style (https://www.doxygen.nl/manual/docblocks.html#cppblock)
     + **Extension (CUDA)**
         + file name (cu, cuh): `flatcase.{cu, cuh}`
         + comment (function): a kernel documents its index layout (input args, output args), 
             + e.g. each block's shared memory at position `[i]` represents ...
++ **PYTHON**
+    + file / module layout: 
+        + managed by `uv`: `pyproject.toml` at the root, code in `src/<package>/`, commands exposed through `[project.scripts]`
+        + file / package name: one word, or two word `flatcase`
+        + either re-export through `__init__.py` or import the submodule directly, never both
+    + module level declaration: 
+        + constant name: 1 to 3 word `SNAKE_CAPITAL_CASE`, annotated `Final`
+        + `def` name: 1 to 3 word `flatcase`
+        + no module level mutable state
+    + type and type class: 
+        + `class` / `Protocol` / `TypedDict` / `Enum` / `dataclass` name: descriptive `CamelCase` with no word count limit
+        + field name: 1 or 2 word `flatcase`; per class, fields all same length
+        + `Enum` member name: 1 or 2 word `SNAKE_CAPITAL_CASE`; per enum, members all same length
+    + method and variables: 
+        + method name: 1 or 2 word `flatcase`
+        + local / parameter name: 1 or 2 word `flatcase`
+        + annotate every parameter and return, no bare `Any`
+    + comment: 
+        + follow `"""` doxygen (https://www.doxygen.nl/manual/docblocks.html#pythonblocks)
 + **TYPESCRIPT**
     + file / module layout: 
         + file name: `kebab-case.ts`
@@ -81,7 +113,7 @@
         + method names are 1 to 3 word `camelCase`
         + variable names are 1 to 3 word `camelCase`
     + comment: 
-        + always use `/** */`, do not comment in function bodies, follow doxygen style
+        + always use `/** */`
     + **Extension (TSX)**
         + file name (tsx): `ComponentName.tsx`
         + type name (tsx): `ComponentNameProps` 
@@ -93,22 +125,3 @@
         + type name (svelte): `ComponentNameProps`
         + props destructured in `let { ... }: ComponentNameProps = $props()`, never read through one `props` binding
         + handler name : `onEventName` as a prop, `handleEventName` in the body
-+ **PYTHON**
-    + file / module layout: 
-        + managed by `uv`: `pyproject.toml` at the root, code in `src/<package>/`, commands exposed through `[project.scripts]`
-        + file / package name: one word, or two word `flatcase`
-        + either re-export through `__init__.py` or import the submodule directly, never both
-    + module level declaration: 
-        + constant name: 1 to 3 word `SNAKE_CAPITAL_CASE`, annotated `Final`
-        + `def` name: 1 to 3 word `flatcase`
-        + no module level mutable state
-    + type and type class: 
-        + `class` / `Protocol` / `TypedDict` / `Enum` / `dataclass` name: descriptive `CamelCase` with no word count limit
-        + field name: 1 or 2 word `flatcase`; per class, fields all same length
-        + `Enum` member name: 1 or 2 word `SNAKE_CAPITAL_CASE`; per enum, members all same length
-    + method and variables: 
-        + method name: 1 or 2 word `flatcase`
-        + local / parameter name: 1 or 2 word `flatcase`
-        + annotate every parameter and return, no bare `Any`
-    + comment: 
-        + always use `"""..."""` as the first statement of the item, do not comment in function bodies; per block at most 60 words
