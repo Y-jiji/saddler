@@ -3,23 +3,32 @@ name: deslop
 description: remove slop from text, trigger when drafting writeups / reports / academic papers
 ---
 
-# Grammar
+# Grammar and Coreference
 
-Break each sentence to a syntax tree. 
+Break each sentence to a syntax tree, in the syntax tree: 
+- **noun**
+  - **word/pharse** no nominal coreference, cataphora, event coreference or demonstrative coreference
+  - **clause** not as subject
+- **verb**
+  - **word/phrase** no passive voice
+- **adverb**
+  - **word** forbid
+  - **phrase** forbid adverbs for extent
+  - **clause** allow
+- **adjective**
+  - **word** must adjacent to the word it decorates
+  - **phrase** forbid non-finite verb as adjective
+  - **clause** forbid
 
-**Adverb**
-- **Word** forbidden
-- **Phrase** manner => `by`; time => `before` `after`; frequency => `once every ...`
-- **Clause** reason => `because`; condition => `if`; time `before` `after`; trigger `when`; place `where`; consequence `such that`
+# Domain and Concept
 
-**Adjective**
-- **Word** must adjacent to the word it decorates
-- **Pharse/Clause** forbidden
+Given the domain, a concept should have an immediate unique definition.
+Same concept should be represented with exact same words and exact same part-of-speech.
 
-**Noun**
-- **Word/Phrase** must either be a binder (like `∀ x : ...` and `∃ x : ...`). or a binding/rebinding to a noun before with exact same wording, no further than 2 sentences. or to an artifact (like figure) with exact same wording. 
-- **Clause** forbidden
+Antipattern: implicit name binding
++ example: mention "reachability" in context. 
++ reason: "reachability" is a standard graph theory term. but for it to be meaningful, a graph should either be binded or instantiated. 
 
-# Data / Figure
+# Figure and Illustration
 
-**Number** For each sentence, mention at most one metric number. 
+Describe data derivable from figure / illustration but human cannot eyeball / calculate the data directly from the figure / illustration. 
