@@ -2,9 +2,9 @@
 
 + **GENERAL**
     + sequence purity:
-        + applies to obj's implementation, not its callers; decide by the type's meaning what obj should do; count all state outside the driver's own values as obj state, hardware too; the driver calls methods on obj with args from its own values or from opaque values
-        + note: if a value depends on obj state, it is opaque to the driver: the driver only passes it on, as an arg or out to its own caller
-        + lint: from obj in any state, if a driver can make obj do what it should by reading opaque values, the driver can also do so without reading them; if a call fails, it says so in ret or by panic, never in silence
+        + applies to obj's implementation, not its callers; the driver stands for any caller
+        + note: if a value depends on obj state, it is opaque to the driver
+        + lint: from obj in any state, the driver can make obj do what it should
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
