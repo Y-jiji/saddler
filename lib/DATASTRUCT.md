@@ -2,16 +2,26 @@
 
 + **GENERAL**
     + sequence purity:
-        + op := method name and args
-        + note: (obj, return) = op.method(obj, args)
-        + op seq := a sequence of op(s)
-        + unit := object value representing empty
-        + lint: ∀ obj: ∃ op seq: obj = pure func of op seq and unit
-        + lint: whether op.method(obj, op.args) panicks is a pure func of obj
-        + note: data structures / primitive types in args passed follow their own op seq semantics
-        + note: some references / pointers in args can be treated as places to write return values
-        + note: otherwise, references / pointers in args are opaque (by-address only), i.e. the pure func can only compute whether they are equal
-        + note: return values are opaque too, the pure function can evaluate whether they come from the same op
+        + op := receiver, method name and args; (obj, ret) = op.method(obj, op.args)
+        + op seq := the ops run on one obj, in order
+        + unit := obj value before any op; the op that creates obj (a constructor, or e.g. `v.clone()`) is its first op
+        + lint: one pure func F per type: for every op seq from unit, F(unit, op seq) = (obj value, ret of the last op or its panic)
+        + note: code may keep more state than obj value (e.g. a cache, DSU path compression) if it changes no ret and no panic
+        + op kind: a method is query-only if it never changes obj value, otherwise it is a mutation
+        + lint: F sees each arg in one of three ways:
+            + value (primitive / data structure): read as of call time; a data-structure arg follows this rule itself
+            + out-param: only written; what obj writes there counts as a value obj returned
+            + opaque reference / pointer: only compared by address
+        + lint: F sees a value obj returned only as a label, also when it comes back as a primitive arg:
+            + from a query-only op: (receiver, method name, args); same iff all three are equal (args compared by these same rules), no matter when the op ran
+            + from a mutation: the call that made it; same iff same call
+        + lint: caller code uses values obj returned only by these labels, never by content, when passing them to obj or choosing which op to run on obj
+        + judge case by case, by the meaning of the type:
+            + which of the three ways each arg is seen
+            + whether an object obj returns that keeps a reference to obj (iterator, view, entry, guard) is part of obj, so its ops are ops on obj, or a separate obj
+            + whether a resource obj reads (file, socket, clock) is obj's internal state, so part of obj value, or an outside input, so it must come in as an arg
+            + which code state is obj value and which is a cache
+        + note: so values obj returned carry nothing of obj value back to obj (`uf.find(a) == uf.find(b)` means `a == b`; write `pop()`, not `truncate(len() - 1)`)
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
