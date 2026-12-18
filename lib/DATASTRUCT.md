@@ -1,35 +1,12 @@
 # Object-Oriented Programming Hygiene
 
 + **GENERAL**
-    + sequence purity:
-        + op := method name and args; (obj, ret) = op.method(obj, args); op seq := the ops run on one obj, in order
-        + start value := the obj value a constructor call gives
-        + reach: value b is reached from value a when some op seq turns a into b
-        + lint: every obj value is reached from a start value
-        + lint: for any two start values, either each is reached from the other, or neither is
-        + note: code that turns obj into a value no op seq reaches from its current value is not an op; it is an eliminator followed by a constructor
-        + note: an op that takes obj by value and gives it back in its ret is a mutation
-        + note: an eliminator takes obj by value and never gives it back; it is not an op and ends the op seq; its ret is a pure func of obj value and its args
-        + lint: one pure func F per type: F(start value, op seq) = (obj value, ret or panic of the last op); state outside obj value changes no ret and no panic
-        + note: a ret or panic caused by a hardware limit is outside the model
-        + note: an arg that serves only to carry results out of the method counts as part of ret, not as an arg
-        + lint: F reads every other arg as its value at call time, as an opaque reference, or as both
-        + note: a function arg is an obj with one method; what it captures is its obj value
-        + lint: F sees a value obj returned only as a label, also when it comes back in an arg:
-            + from a query-only op (never changes obj value): same iff same obj, method name and args, no matter when it ran
-            + from a mutation: same iff same call
-        + lint: F uses opaque references and labels only to tell whether two are the same, directly or through a hash
-        + note: a value other code made from a ret is not a value obj returned; F reads it like any other arg
-        + lint, by preference: (1) an op never panics, and reports failure in its ret; (2) an op panics only as a pure func of obj value and the op
-        + lint: no op on obj needs the content of an earlier ret to be called correctly (no panic, intended result); when correctness depends on obj value, the op checks it itself and reports the result in its ret
-        + note: the model checks obj, not its callers; caller code that reads obj to keep a later op on obj correct shows that obj fails
-        + judge case by case:
-            + which args only carry results out
-            + which other args are read as values, as opaque references, or as both
-            + whether an object obj returns that still refers to obj is part of obj
-            + whether an outside resource obj uses is part of obj value or an input that must come in as an arg
-            + which state is outside obj value
-            + whether a failure is caused by a hardware limit
+    + sequence purity (checks obj's implementation, not its callers; judged by the type's meaning; hardware limits exempt):
+        + op := method name and args; op seq := ops on one obj, in order; start value := obj value a constructor gives
+        + lint: (obj value, ret or panic of the last op) = pure func of start value and op seq; op seqs turn any two start values into each other, or neither into the other
+        + lint: an output parameter is part of ret; any other arg is its value at call time, an opaque reference, or both; obj args, functions included, have their own pure func
+        + lint: rets passed back unchanged are opaque too; the pure func tests opaque values only for equality, hash included: references by address, query rets by obj and op, other rets by call
+        + lint: ops judge obj value themselves and report the judgement in ret, else by panic, so no code reads obj first to keep an op on it correct; code may branch on the judgement
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
