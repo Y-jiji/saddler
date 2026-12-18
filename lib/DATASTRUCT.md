@@ -4,9 +4,9 @@
     + sequence purity:
         + applies to obj's implementation, not its callers; unclear cases are decided by the type's meaning; failures from hardware limits are exempt
         + lint: after each call on obj, (obj value, ret or panic) = pure func of the constructor call and the calls on obj so far; for any two constructor calls, later calls turn their obj values into each other, or neither into the other
-        + note: an output parameter is part of ret; other args are values at call time, opaque references, or both; the pure func tests opaque values only for equality, by hash or directly; obj args, functions too, have their own pure func
-        + note: each ret of obj carries obj's taint, and a computation passes the taint of its inputs to its output; values with obj's taint are opaque; two rets are equal iff they come from the same call, or from queries with the same obj, method name and args
-        + lint: every method judges obj value itself, so no code needs to read obj, except a method's report of its judgement, to keep a later call on obj correct; better still, no method panics
+        + note: an output parameter is part of ret; the pure func reads any other arg as its value at call time, as a reference by address only, or both, and may hash that address; obj args, functions too, have their own pure func
+        + note: each ret of obj carries obj's taint; computations pass taint from inputs to outputs; in this model, values with obj's taint are opaque to callers, not to obj's implementation: callers only test them for equality and pass them on; two rets are equal iff from one call, or from queries with equal obj, method name and args
+        + lint: every method judges obj value itself, so a caller in this model keeps every later call on obj correct with only equality tests and branches on method reports; better still, no method panics
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
