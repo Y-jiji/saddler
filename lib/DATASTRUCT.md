@@ -3,15 +3,21 @@
 + **GENERAL**
     + sequence purity:
         + op := method name and args; (obj, ret) = op.method(obj, args); op seq := the ops run on one obj, in order
-        + unit := obj before any op; the op that creates obj (a constructor, `v.clone()`) is its first op
-        + lint: one pure func F per type: F(unit, op seq) = (obj value, ret or panic of the last op); other state in code (e.g. a cache) changes no ret and no panic
-        + lint: F sees each arg as a value (read at call time), an out-param (only written; what is written counts as returned), or an opaque reference (address compared only)
-        + lint: F sees a value obj returned only as a label, even when passed back as a primitive:
+        + unit := obj before any op; the op that creates obj is its first op
+        + lint: one pure func F per type: F(unit, op seq) = (obj value, ret or panic of the last op); state outside obj value changes no ret and no panic
+        + note: an arg that serves only to carry results out of the method counts as part of ret, not as an arg
+        + lint: F reads every other arg either as its value at call time or as an opaque reference, whose address alone it may compare
+        + lint: F sees a value obj returned only as a label, also when it comes back in an arg:
             + from a query-only op (never changes obj value): same iff same obj, method name and args, no matter when it ran
             + from a mutation: same iff same call
         + lint: callers use values obj returned only by these labels when passing them to obj or choosing an op on obj
-        + judge case by case: how each arg is seen; whether a returned iterator / view / entry / guard is part of obj; whether a file / socket / clock is obj state or an outside input passed as an arg; which state is a cache
-        + note: so `uf.find(a) == uf.find(b)` means `a == b`; write `pop()`, not `truncate(len() - 1)`
+        + note: so nothing obj returned can carry obj value back to obj
+        + judge case by case:
+            + which args only carry results out
+            + which other args are values and which are opaque references
+            + whether an object obj returns that still refers to obj is part of obj
+            + whether an outside resource obj uses is part of obj value or an input that must come in as an arg
+            + which state is outside obj value
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
