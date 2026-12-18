@@ -2,11 +2,9 @@
 
 + **GENERAL**
     + sequence purity:
-        + applies to obj's implementation, not its callers; decide by the type's meaning what obj value is, how the pure func reads each arg, and whether a call is correct; exempt failures from hardware limits
-        + lint: for any driver, after each call on obj, (obj value, ret or panic) = pure func of the constructor call and the calls on obj so far; for any two constructor calls, later calls turn their obj values into each other, or neither into the other
-        + note: an output arg is part of ret; the pure func reads any other arg as its value at call time, as a reference by address only, or both, and may hash that address; obj args, funcs too, have their own pure func
-        + note: obj's rets carry its taint; computations pass taint from args to ret; values with obj's taint are opaque to drivers, not to obj's implementation: a driver only tests their equality, by hash or directly, and passes them on; two rets are equal iff from one call, or from queries with equal obj, method name and args
-        + lint: with values of obj's taint opaque, output args too, any driver can always decide whether a call on the current obj value is correct; better still, no method panics
+        + applies to obj's implementation, not its callers; decide by the type's meaning what obj should do; count all state outside the driver's own values as obj state, hardware too; the driver calls methods on obj with args from its own values or from opaque values
+        + note: if a value depends on obj state, it is opaque to the driver: the driver only passes it on, as an arg or out to its own caller
+        + lint: from obj in any state, if a driver can make obj do what it should by reading opaque values, the driver can also do so without reading them; if a call fails, it says so in ret or by panic, never in silence
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
