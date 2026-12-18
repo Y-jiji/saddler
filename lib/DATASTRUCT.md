@@ -3,21 +3,33 @@
 + **GENERAL**
     + sequence purity:
         + op := method name and args; (obj, ret) = op.method(obj, args); op seq := the ops run on one obj, in order
-        + unit := obj before any op; the op that creates obj is its first op
-        + lint: one pure func F per type: F(unit, op seq) = (obj value, ret or panic of the last op); state outside obj value changes no ret and no panic
+        + start value := the obj value a constructor call gives
+        + reach: value b is reached from value a when some op seq turns a into b
+        + lint: every obj value is reached from a start value
+        + lint: for any two start values, either each is reached from the other, or neither is
+        + note: code that turns obj into a value no op seq reaches from its current value is not an op; it is an eliminator followed by a constructor
+        + note: an op that takes obj by value and gives it back in its ret is a mutation
+        + note: an eliminator takes obj by value and never gives it back; it is not an op and ends the op seq; its ret is a pure func of obj value and its args
+        + lint: one pure func F per type: F(start value, op seq) = (obj value, ret or panic of the last op); state outside obj value changes no ret and no panic
+        + note: a ret or panic caused by a hardware limit is outside the model
         + note: an arg that serves only to carry results out of the method counts as part of ret, not as an arg
-        + lint: F reads every other arg either as its value at call time or as an opaque reference, whose address alone it may compare
+        + lint: F reads every other arg as its value at call time, as an opaque reference, or as both
+        + note: a function arg is an obj with one method; what it captures is its obj value
         + lint: F sees a value obj returned only as a label, also when it comes back in an arg:
             + from a query-only op (never changes obj value): same iff same obj, method name and args, no matter when it ran
             + from a mutation: same iff same call
-        + lint: callers use values obj returned only by these labels when passing them to obj or choosing an op on obj
-        + note: so nothing obj returned can carry obj value back to obj
+        + lint: F uses opaque references and labels only to tell whether two are the same, directly or through a hash
+        + note: a value other code made from a ret is not a value obj returned; F reads it like any other arg
+        + lint, by preference: (1) an op never panics, and reports failure in its ret; (2) an op panics only as a pure func of obj value and the op
+        + lint: no op on obj needs the content of an earlier ret to be called correctly (no panic, intended result); when correctness depends on obj value, the op checks it itself and reports the result in its ret
+        + note: the model checks obj, not its callers; caller code that reads obj to keep a later op on obj correct shows that obj fails
         + judge case by case:
             + which args only carry results out
-            + which other args are values and which are opaque references
+            + which other args are read as values, as opaque references, or as both
             + whether an object obj returns that still refers to obj is part of obj
             + whether an outside resource obj uses is part of obj value or an input that must come in as an arg
             + which state is outside obj value
+            + whether a failure is caused by a hardware limit
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
