@@ -2,11 +2,10 @@
 
 + **GENERAL**
     + sequence purity (checks obj's implementation, not its callers; judged by the type's meaning; hardware limits exempt):
-        + op := method name and args; op seq := ops on one obj, in order; start value := obj value a constructor gives
-        + lint: (obj value, ret or panic of the last op) = pure func of start value and op seq; op seqs turn any two start values into each other, or neither into the other
-        + lint: an output parameter is part of ret; any other arg is its value at call time, an opaque reference, or both; obj args, functions included, have their own pure func
-        + lint: rets passed back unchanged are opaque too; the pure func tests opaque values only for equality, hash included: references by address, query rets by obj and op, other rets by call
-        + lint: ops judge obj value themselves and report the judgement in ret, else by panic, so no code reads obj first to keep an op on it correct; code may branch on the judgement
+        + lint: after each call on obj, (obj value, ret or panic) = pure func of the obj value its constructor gave and the calls on obj so far; calls turn any two values constructors give into each other, or neither into the other
+        + lint: an output parameter is part of ret; other args are values at call time, opaque references, or both, where opaque means tested only for equality, hash included; obj args, functions included, have their own pure func
+        + lint: rets passed back unchanged are opaque too, equal iff from the same call, or from queries with the same obj, method name and args
+        + lint: methods judge obj value themselves, reporting in ret, else by panic, so no code reads obj first to keep a call on it correct; code may branch on the judgement
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
