@@ -18,9 +18,11 @@ Do these in order:
 3. Build the text from `ACTION.md`, `DATASTRUCT.md`, `UNITTEST.md`, and `GIT.md` if its answer is `Yes`, in this
    order: every line except the block of each language not selected and, inside a kept language block, each
    `**Extension (X)**` block whose X is not selected; TSX and SVELTE also select TYPESCRIPT, CUDA also selects CPP
-4. Write the text to `<project>/LINT.md`, replacing the file.
+4. Find the folder that holds the project's docs, such as `docs/` or `doc/`; if there is none, use `docs/`, creating
+   it. Write the text to `LINT.md` in that folder, replacing the file.
 5. In `<project>/CLAUDE.md`, creating the file if missing, delete every section whose lines, header line aside, are
-   mostly lines of these four files; then add the line `@LINT.md` if the file has no such line.
+   mostly lines of these four files; then add an `@` line with the path of `LINT.md` from the project root, such as
+   `@docs/LINT.md`, if the file has no such line.
 
 Rules:
 - Copy exact lines from these four files and only from them.
