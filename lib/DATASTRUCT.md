@@ -2,26 +2,16 @@
 
 + **GENERAL**
     + sequence purity:
-        + op := receiver, method name and args; (obj, ret) = op.method(obj, op.args)
-        + op seq := the ops run on one obj, in order
-        + unit := obj value before any op; the op that creates obj (a constructor, or e.g. `v.clone()`) is its first op
-        + lint: one pure func F per type: for every op seq from unit, F(unit, op seq) = (obj value, ret of the last op or its panic)
-        + note: code may keep more state than obj value (e.g. a cache, DSU path compression) if it changes no ret and no panic
-        + op kind: a method is query-only if it never changes obj value, otherwise it is a mutation
-        + lint: F sees each arg in one of three ways:
-            + value (primitive / data structure): read as of call time; a data-structure arg follows this rule itself
-            + out-param: only written; what obj writes there counts as a value obj returned
-            + opaque reference / pointer: only compared by address
-        + lint: F sees a value obj returned only as a label, also when it comes back as a primitive arg:
-            + from a query-only op: (receiver, method name, args); same iff all three are equal (args compared by these same rules), no matter when the op ran
-            + from a mutation: the call that made it; same iff same call
-        + lint: caller code uses values obj returned only by these labels, never by content, when passing them to obj or choosing which op to run on obj
-        + judge case by case, by the meaning of the type:
-            + which of the three ways each arg is seen
-            + whether an object obj returns that keeps a reference to obj (iterator, view, entry, guard) is part of obj, so its ops are ops on obj, or a separate obj
-            + whether a resource obj reads (file, socket, clock) is obj's internal state, so part of obj value, or an outside input, so it must come in as an arg
-            + which code state is obj value and which is a cache
-        + note: so values obj returned carry nothing of obj value back to obj (`uf.find(a) == uf.find(b)` means `a == b`; write `pop()`, not `truncate(len() - 1)`)
+        + op := method name and args; (obj, ret) = op.method(obj, args); op seq := the ops run on one obj, in order
+        + unit := obj before any op; the op that creates obj (a constructor, `v.clone()`) is its first op
+        + lint: one pure func F per type: F(unit, op seq) = (obj value, ret or panic of the last op); other state in code (e.g. a cache) changes no ret and no panic
+        + lint: F sees each arg as a value (read at call time), an out-param (only written; what is written counts as returned), or an opaque reference (address compared only)
+        + lint: F sees a value obj returned only as a label, even when passed back as a primitive:
+            + from a query-only op (never changes obj value): same iff same obj, method name and args, no matter when it ran
+            + from a mutation: same iff same call
+        + lint: callers use values obj returned only by these labels when passing them to obj or choosing an op on obj
+        + judge case by case: how each arg is seen; whether a returned iterator / view / entry / guard is part of obj; whether a file / socket / clock is obj state or an outside input passed as an arg; which state is a cache
+        + note: so `uf.find(a) == uf.find(b)` means `a == b`; write `pop()`, not `truncate(len() - 1)`
     + linear publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
