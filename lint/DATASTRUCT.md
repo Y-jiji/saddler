@@ -7,7 +7,7 @@
         + note: assume a single thread and a single task
         + note: a driver is given an obj with opaque state and a visible op stream {op_i(method, args)}
         + lint: given any new op, the driver can determine from the op stream whether it breaks a precondition or causes a panic on the current obj state
-    + linear publicity:
+    + effective publicity:
         + applies to every algebraic product type (struct / class / record).
         + lint: consider each field and each of their published field/method, they must be used in at least one public method.
     + linearizability:
