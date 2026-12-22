@@ -8,7 +8,7 @@ description: remove slop from text, trigger when drafting writeups / reports / a
 Break each sentence to a syntax tree, in the syntax tree: 
 - **noun**
   - **word/pharse** no nominal coreference, cataphora, event coreference or demonstrative coreference
-  - **clause** not as subject
+  - **clause/pharse** as subject, phrase/clause must be shorter than 1/4 of the full sentence before the principal verb of this sentence
 - **verb**
   - **word/phrase** no passive voice
 - **adverb**
