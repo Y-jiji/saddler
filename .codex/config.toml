@@ -1,0 +1,3 @@
+[shell_environment_policy.set]
+# Bash silently skips a missing startup file. Stop the command shell during path expansion.
+BASH_ENV = '$(p="$HOME/.codex/saddler/enter.sh"; if [[ -f $p && -r $p && -s $p ]]; then printf %s "$p"; else echo "Forkify: missing startup file" >&2; kill -TERM "$$"; fi)'
