@@ -20,8 +20,11 @@ Do these in order:
 4. Find the folder that holds the project's docs, such as `docs/` or `doc/`; if there is none, use `docs/`, creating
    it. Write the text to `LINT.md` in that folder, replacing the file.
 5. In `<project>/AGENTS.md`, creating the file if missing, delete every section whose lines, header line aside, are
-   mostly lines of these four files. Add the following instruction once, using the actual path from the project root.
-   `Read and follow docs/LINT.md before working in this project.`
+   mostly lines of these four files. Put `@docs/LINT.md` on a line by itself exactly once, using the actual path
+   from the project root. Replace the previous instruction to read that file if present.
+6. Run `python3 "<skill>/setup.py" "<project>"` to register automatic Markdown imports at session startup.
+   Use this skill's directory for `<skill>` and the project root for `<project>`. Tell the user to review the
+   lint SessionStart hook in `/hooks` and start a new session.
 
 Rules:
 - Copy exact lines from these four files and only from them.
