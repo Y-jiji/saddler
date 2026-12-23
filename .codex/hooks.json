@@ -9,6 +9,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/lint/imports.py\"",
+            "timeout": 10,
+            "additionalContextLimit": 8192
+          }
+        ]
       }
     ],
     "PreToolUse": [
