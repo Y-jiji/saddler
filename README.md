@@ -4,14 +4,18 @@
 
 # Saddler: Per-Project Harness Setup Wizard
 
-To install: `bash install.sh [NAME...]`, every skill and SYSTEM.md, or only the named ones (`sys` names SYSTEM.md)
+Run `bash install.sh [NAME...]` to install all six skills in `~/.agents/skills/` and `SYSTEM.md` as `~/.codex/AGENTS.md`, or only the names given. Use `sys` for the instructions alone.
 
-To invoke: in claude code, run:
-- `/forkify`: give every session and subagent isolated view of the project
-- `/lint`: setup production code guide
-- `/longhorizon`: long horizon task guide
-- `/survey`: position a work on knowledge frontier (usually research work)
-- `/fig`: academic figure, applicable to illustrations, plots and applications
+In Codex, type `$` and choose a skill.
+
+- `$forkify` gives each session and subagent its own view of the project
+- `$lint` sets up the production code guide
+- `$autonomous` keeps a ledger for long tasks
+- `$deslop` edits prose
+- `$fig` draws academic figures
+- `$ui` guides application design
+
+Forkify needs Linux. Install it before enabling this repository's hooks. Review the project hooks with `/hooks` and check that a shell command runs on a `session-` branch. Codex must permit the wrapper to write Git state and use mount namespaces. A workspace policy that protects `.git` can block it. See [forkify](forkify/SKILL.md) for the checks.
 
 # Design
 

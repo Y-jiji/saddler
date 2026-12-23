@@ -16,8 +16,7 @@ class ForkShellTest(SandboxCase):
     def forkshell(self, name: str, *words: str, stdin: str | None = None) -> subprocess.CompletedProcess[str]:
         """Run forkshell.sh on the view of branch name, with the given words and input."""
         environ = {name: value for name, value in os.environ.items()
-                   if name not in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_AGENT", "CLAUDE_PROJECT_DIR", "CLAUDE_PID",
-                                   "SADDLER_VIEW")}
+                   if name not in ("CODEX_THREAD_ID", "CODEX_PID", "SADDLER_VIEW")}
         environ.update({"HOME": str(self.home), "TMPDIR": str(self.home / "tmp"), "TERM": "dumb"})
         return subprocess.run([str(self.saddler / "forkshell.sh"), name, *words], input=stdin, capture_output=True,
                               text=True, env=environ, cwd=self.root, timeout=60)
@@ -46,10 +45,10 @@ class ForkShellTest(SandboxCase):
 
     def testwritable(self) -> None:
         done = self.forkshell("human-h1", "--", "bash", "-c",
-                              "echo x > .claude/x && echo y >> ~/.ssh/config && cat ~/hidden")
+                              "echo x > .codex/x && echo y >> ~/.ssh/config && cat ~/hidden")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout, "hidden\n")
-        self.assertFalse((self.root / ".claude" / "x").exists())
+        self.assertFalse((self.root / ".codex" / "x").exists())
         self.assertEqual((self.home / ".ssh" / "config").read_text(), "real\ny\n")
 
     def testbadname(self) -> None:

@@ -1,98 +1,67 @@
 #!/usr/bin/env python3
-"""PreToolUse hook. Every agent works on its own view of the project, kept by a
-holder process. Every Bash and Monitor command gains a first line naming its project
-and subagent for sandbox.sh. Read on project files, and Write, Edit, NotebookEdit, Grep and Glob
-anywhere, would act on the real project instead, so they are refused, and starting a
-subagent needs a commit.
-"""
+"""PreToolUse hook. Run shell commands in the caller's view and refuse direct project access."""
 
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
-from typing import Final
-
-TAG_HEAD: Final = "# saddler"
-SHELL_TOOLS: Final = ("Bash", "Monitor")
-SPAWN_TOOLS: Final = ("Agent",)
-FILE_TOOLS: Final = ("Read", "Write", "Edit", "NotebookEdit", "Grep", "Glob")
+from pathlib import Path
 
 
-def project_root(anchor):
-    r = subprocess.run(["git", "-C", anchor, "rev-parse", "--show-toplevel"],
-                       capture_output=True, text=True)
-    return r.stdout.strip() if r.returncode == 0 else anchor
+def record(payload: dict) -> Path:
+    """Mark this session at the project root, including on resume."""
+    session = payload["session_id"]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", session):
+        raise ValueError("invalid session id")
+    cwd = Path(payload.get("cwd") or os.getcwd())
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True, text=True)
+    root = Path(top.stdout.strip()) if not top.returncode else cwd.resolve()
+    (root / ".git" / "saddler" / ("session-" + session)).mkdir(parents=True, exist_ok=True)
+    return root
 
 
-def tagline(agent: str | None) -> str:
-    """The comment line sandbox.sh strips from a shell command."""
-    return TAG_HEAD + (" agent=%s" % agent if agent else "")
+def denial(reason: str) -> dict:
+    """Refuse the call and tell Codex why."""
+    return {"permissionDecision": "deny", "permissionDecisionReason": reason}
 
 
-def denial(reason: str) -> dict[str, object]:
-    """Hook output that refuses this tool call and tells Claude why."""
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": reason,
-        },
-    }
+def guard(payload: dict) -> dict:
+    """Return the decision for one Codex tool call."""
+    tool = payload["tool_name"]
+    args = payload.get("tool_input") or {}
+    root = record(payload)
+    if tool == "Bash":
+        agent = payload.get("agent_id") or ""
+        if agent and not re.fullmatch(r"[A-Za-z0-9_@-][A-Za-z0-9_@.-]*", agent):
+            return denial("Invalid agent id")
+        script = Path.home() / ".codex" / "saddler" / "sandbox.sh"
+        command = shlex.join([str(script), payload["session_id"], agent, args["command"]])
+        return {"permissionDecision": "allow", "updatedInput": {**args, "command": "exec " + command}}
 
-
-def lockdir(root: str) -> str:
-    """The folder of a project's locks, in its .git, the path sandbox.sh also builds."""
-    return os.path.join(root, ".git", "saddler", "lock")
-
-
-def inside(path: str, cwd: str, root: str) -> bool:
-    """Whether a path, with symlinks resolved, is the project folder or lies below it."""
-    real = os.path.realpath(os.path.join(cwd, path))
-    return real == root or real.startswith(root + os.sep)
+    head = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=root, capture_output=True)
+    if head.returncode:
+        if tool == "spawn_agent":
+            return denial("%s is not a git repository with a commit. Subagents start from the last commit." % root)
+        return {}
+    if tool == "view_image":
+        path = Path(payload.get("cwd") or os.getcwd()) / args["path"]
+        if not path.resolve().is_relative_to(root):
+            return {}
+        return denial("Copy the image from your view to /tmp first.")
+    if tool == "apply_patch":
+        return denial("apply_patch would edit the real project. Use shell commands in your view.")
+    return {}
 
 
 def main() -> None:
-    """Handle one PreToolUse call, top to bottom."""
+    """Handle one PreToolUse call."""
     payload = json.load(sys.stdin)
     if payload.get("hook_event_name", "PreToolUse") != "PreToolUse":
         return
-    tool = payload.get("tool_name") or ""
-    tooluse = payload.get("tool_input") or {}
-    agent = payload.get("agent_id")
-    session = str(payload.get("session_id"))
-    cwd = payload.get("cwd") or os.getcwd()
-    anchor = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
-    root = os.path.realpath(project_root(anchor))
-    lock = lockdir(root)
-    if not re.fullmatch(r"[A-Za-z0-9-]+", session):
-        return
-    os.makedirs(os.path.join(os.path.dirname(lock), "session-" + session), exist_ok=True)
-    os.makedirs(lock, exist_ok=True)
-
-    if tool in FILE_TOOLS + SPAWN_TOOLS:
-        head = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "-q", "HEAD"], capture_output=True)
-        if head.returncode != 0:
-            if tool in SPAWN_TOOLS:
-                json.dump(denial("%s is not a git repository with a commit. Subagents "
-                                 "start from the last commit." % root), sys.stdout)
-            return
-    if tool in FILE_TOOLS:
-        if tool == "Read" and not inside(str(tooluse.get("file_path") or ""), cwd, root):
-            return
-        json.dump(denial("%s would act on the real project, not your own view of it. Use Bash "
-                         "instead: cat, sed, rg, find and heredocs. To view an image or PDF in the "
-                         "project, copy it to /tmp and Read it there." % tool), sys.stdout)
-        return
-
-    if tool in SHELL_TOOLS:
-        command = tooluse.get("command") or ""
-        json.dump({
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "updatedInput": {**tooluse, "command": tagline(agent) + "\n" + command},
-            },
-        }, sys.stdout)
+    if decision := guard(payload):
+        json.dump({"hookSpecificOutput": {"hookEventName": "PreToolUse", **decision}}, sys.stdout)
 
 
 if __name__ == "__main__":

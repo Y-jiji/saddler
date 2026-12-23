@@ -26,10 +26,10 @@ class ForkTest(SandboxCase):
         """The branch of a subagent of session s-1."""
         return "session-s-1-agent-" + agent
 
-    def fork(self, *command: str, agent: str = "a1", claude: int = 0,
+    def fork(self, *command: str, agent: str = "a1", codex: int = 0,
              cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
-        """Run a command through forkshell.sh on one agent, as the Claude process given, else the first."""
-        env = {**self.environ("s-1", self.first), "CLAUDE_PID": str(claude or self.first.pid)}
+        """Run a command through forkshell.sh on one agent, as the Codex process given, else the first."""
+        env = {**self.environ("s-1", self.first), "CODEX_PID": str(codex or self.first.pid)}
         return subprocess.run([str(self.saddler / "forkshell.sh"), self.branch(agent), "--", *command],
                               capture_output=True, text=True, env=env,
                               cwd=cwd or self.root, timeout=60)
@@ -160,12 +160,12 @@ class ForkTest(SandboxCase):
     def testexitcode(self) -> None:
         self.assertEqual(self.fork("bash", "-c", "exit 7").returncode, 7)
 
-    def testclaudedies(self) -> None:
-        claude = self.newclaude()
-        self.fork("bash", "-c", "sleep 30 >/dev/null 2>&1 </dev/null &", claude=claude.pid)
+    def testcodexdies(self) -> None:
+        codex = self.newcodex()
+        self.fork("bash", "-c", "sleep 30 >/dev/null 2>&1 </dev/null &", codex=codex.pid)
         pid = self.holder(self.branch("a1"))
-        claude.kill()
-        claude.wait()
+        codex.kill()
+        codex.wait()
         time.sleep(1.6)
         self.assertNotEqual(subprocess.run(["kill", "-0", str(pid)], capture_output=True).returncode, 0)
 
@@ -173,7 +173,7 @@ class ForkTest(SandboxCase):
         self.fork("true")
         os.kill(self.holder(self.branch("a1")), signal.SIGKILL)
         time.sleep(0.1)
-        other = self.newclaude()
+        other = self.newcodex()
         record = (self.lock / "view" / self.branch("a1")).read_text().split()
         (self.lock / "view" / self.branch("a1")).write_text(" ".join([str(other.pid)] + record[1:]) + "\n")
         done = self.fork("echo", "ran")

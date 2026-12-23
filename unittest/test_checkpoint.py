@@ -136,32 +136,32 @@ class CheckpointTest(CheckpointCase):
         self.agent("git commit -q --allow-empty -m mine; git checkpoint")
         self.assertFalse(self.exists(loose))
 
-    def testclaudecommit(self) -> None:
+    def testcodexcommit(self) -> None:
         done = self.agent("B=$(echo '{\"x\": 1}' | git hash-object -w --stdin)"
-                          " && git update-index --cacheinfo 100644,$B,.claude/settings.json"
-                          " && git update-index --skip-worktree .claude/settings.json"
-                          " && git commit -qm claude && git checkpoint")
+                          " && git update-index --cacheinfo 100644,$B,.codex/hooks.json"
+                          " && git update-index --skip-worktree .codex/hooks.json"
+                          " && git commit -qm codex && git checkpoint")
         self.assertIn("read-only to agents", done.stderr)
         self.assertEqual(git(self.root, "rev-parse", "main"), self.base)
-        self.assertEqual((self.root / ".claude" / "settings.json").read_text(), "{}\n")
+        self.assertEqual((self.root / ".codex" / "hooks.json").read_text(), "{}\n")
 
-    def testclaudeupper(self) -> None:
-        done = self.agent("mkdir -p sub/.claude .git/info && echo x > sub/.claude/x && echo sub/.claude >> .git/info/exclude"
+    def testcodexupper(self) -> None:
+        done = self.agent("mkdir -p sub/.codex .git/info && echo x > sub/.codex/x && echo sub/.codex >> .git/info/exclude"
                           " && echo moved > a.txt && git commit -qam moved && git checkpoint")
-        self.assertIn("dropped sub/.claude", done.stderr)
+        self.assertIn("dropped sub/.codex", done.stderr)
         self.assertEqual(git(self.root, "log", "-1", "--format=%s", "main"), "moved")
-        self.assertFalse((self.root / "sub" / ".claude").exists())
+        self.assertFalse((self.root / "sub" / ".codex").exists())
 
-    def testclaudehuman(self) -> None:
-        done = self.person("echo '{\"x\": 1}' > .claude/settings.json && git commit -qam claude && git checkpoint")
+    def testcodexhuman(self) -> None:
+        done = self.person("echo '{\"x\": 1}' > .codex/hooks.json && git commit -qam codex && git checkpoint")
         self.assertIn("every agent's base", done.stderr)
-        self.assertEqual((self.root / ".claude" / "settings.json").read_text(), '{"x": 1}\n')
+        self.assertEqual((self.root / ".codex" / "hooks.json").read_text(), '{"x": 1}\n')
 
-    def testclaudebehind(self) -> None:
+    def testcodexbehind(self) -> None:
         self.agent("echo w > w.txt && git add w.txt && git commit -qm w", agent="a2")
-        done = self.person("echo '{\"x\": 1}' > .claude/settings.json && git commit -qam claude && git checkpoint")
+        done = self.person("echo '{\"x\": 1}' > .codex/hooks.json && git commit -qam codex && git checkpoint")
         self.assertIn("every agent's base", done.stderr)
-        done = self.agent("cat w.txt .claude/settings.json && git status --short", agent="a2")
+        done = self.agent("cat w.txt .codex/hooks.json && git status --short", agent="a2")
         self.assertEqual(done.stdout, 'w\n{"x": 1}\n', done.stderr)
         done = self.agent("git merge -q saddler/main -m merged && git checkpoint", agent="a2")
         self.assertIn("every agent's base", done.stderr)

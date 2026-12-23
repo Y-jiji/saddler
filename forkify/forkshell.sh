@@ -2,12 +2,12 @@
 # forkshell.sh NAME [-- COMMAND...] | forkshell.sh NAME delete
 # COMMAND, or an interactive bash when -- or COMMAND is missing, on the view of branch NAME, the name used as is
 # for the branch, the folder .git/saddler/view/NAME and the registration .git/saddler/lock/view/NAME. A NAME
-# starting with session- is a Claude agent's view: session-SESSION for a session's main agent,
+# starting with session- is a Codex agent's view: session-SESSION for a session's main agent,
 # session-SESSION-agent-AGENT for a subagent. Any other NAME is a person's view, of that branch if it exists, else
-# of a new one from the base; the default branch is refused. CLAUDE_PID is the Claude process, default the parent;
+# of a new one from the base; the default branch is refused. CODEX_PID is the Codex process, default the parent;
 # the project is the one holding the current folder.
 # The view is an overlay of the real project and a privatized .git, holding one privatized git folder per
-# submodule, kept mounted by a holder process. sandbox.sh runs every tool call through it, and publish.sh
+# submodule, kept mounted by a holder process. sandbox.sh runs every shell command through it, and publish.sh
 # publishes the agent's branches when the command ends. The interactive bash also sources this file as its init file.
 # NAME delete, outside any view, deletes the view of NAME, its registration, and branch NAME in the real project
 # and every real submodule; a command running in the view is killed and publishes nothing.
@@ -138,17 +138,17 @@ rescue() {
     rm -f "$INDEX"
 }
 killholders() {
-    local FILE HOLDER SEEN BRANCH CLAUDE BORN
+    local FILE HOLDER SEEN BRANCH CODEX BORN
     for FILE in "$LOCK_FOLDER"/view/*; do
         if [ ! -f "$FILE" ]; then continue; fi
         exec 193>>"$FILE"
         flock 193
-        if read -r HOLDER SEEN BRANCH CLAUDE BORN < "$FILE" && [ "$HOLDER" != - ]; then
+        if read -r HOLDER SEEN BRANCH CODEX BORN < "$FILE" && [ "$HOLDER" != - ]; then
             if [ -n "$BORN" ] && [ "$(starttime "$HOLDER")" = "$BORN" ]; then
                 kill -KILL "$HOLDER" 2>/dev/null
                 for i in $(seq 1 500); do if ! kill -0 "$HOLDER" 2>/dev/null; then break; fi; sleep 0.01; done
             fi
-            printf -- '- %s %s %s\n' "$SEEN" "$BRANCH" "$CLAUDE" > "$FILE"
+            printf -- '- %s %s %s\n' "$SEEN" "$BRANCH" "$CODEX" > "$FILE"
         fi
         exec 193>&-
     done
@@ -198,7 +198,7 @@ checkpoint() (
     fi
 
     # [c3] a request: the agent's view is current, clean and published, the default branch fast-forwards to it,
-    #      and an agent's tip changes no .claude path of the project; a submodule's .claude is that submodule's files
+    #      and an agent's tip changes no .codex path of the project; a submodule's .codex is that submodule's files
     if [ ! -e "$MARKER" ]; then
         if [ -z "$LOCK_FILE" ]; then exit 0; fi
         read -r HOLDER SEEN BRANCH _ BORN < "$LOCK_FILE"
@@ -223,9 +223,9 @@ checkpoint() (
         elif [ -n "$(nsenter -t "$HOLDER" -U -m -p --preserve-credentials -- env -C "$PROJ_FOLDER" git status --porcelain)" ]; then
             REASON="the working tree is not clean"
         elif [[ $BRANCH == session-* ]] &&
-             CHANGED=$(git --git-dir="$REAL_GIT" diff --name-only "$DEFAULT" "$TIP" -- ':(glob)**/.claude' ':(glob)**/.claude/**' | head -n 1) &&
+             CHANGED=$(git --git-dir="$REAL_GIT" diff --name-only "$DEFAULT" "$TIP" -- ':(glob)**/.codex' ':(glob)**/.codex/**' ':(glob)**/.agents' ':(glob)**/.agents/**' | head -n 1) &&
              [ -n "$CHANGED" ]; then
-            REASON="it changes $CHANGED, and .claude is read-only to agents"
+            REASON="it changes $CHANGED, and .codex and .agents are read-only to agents"
         fi
         if [ -n "$REASON" ]; then
             echo "forkshell.sh: no checkpoint, $REASON" >&2
@@ -255,7 +255,7 @@ checkpoint() (
     done
 
     # [c6] the default branch moves to the requester's tip, the requester's upper moves into real without any .git folder
-    #      or, for an agent, any .claude folder outside the submodules the tip points to,
+    #      or, for an agent, any .codex folder outside the submodules the tip points to,
     #      real HEAD stays on the branch, and each submodule's HEAD is detached where the tip points
     OLD=$(git --git-dir="$REAL_GIT" rev-parse -q --verify "$DEFAULT")
     if [ "$OLD" != "$TIP" ] &&
@@ -270,9 +270,9 @@ checkpoint() (
         find "$UPPER" -name .git -type d -prune -exec rm -rf {} +
         if [[ ${FORK_FOLDER##*/} == session-* ]]; then
             mapfile -t SUBS < <(submodules "$PROJ_FOLDER" "$TIP" | cut -f1)
-            find "$UPPER" -name .claude -prune -printf '%P\0' | while IFS= read -r -d '' ITEM; do
+            find "$UPPER" \( -name .codex -o -name .agents \) -prune -printf '%P\0' | while IFS= read -r -d '' ITEM; do
                 for SUB in "${SUBS[@]}"; do if [[ $PROJ_FOLDER/$ITEM == "$SUB"/* ]]; then continue 2; fi; done
-                echo "forkshell.sh: dropped $ITEM, .claude is read-only to agents" >&2
+                echo "forkshell.sh: dropped $ITEM, .codex and .agents are read-only to agents" >&2
                 rm -rf "${UPPER:?}/$ITEM"
             done
         fi
@@ -323,18 +323,18 @@ for root, folders, files in os.walk(sys.argv[1]):
         git -C "$PROJ_FOLDER" reset -q --hard "$TIP"
     fi
 
-    # [c7] every agent starts over: publish it once more, delete its folder, drop registrations of dead Claude
+    # [c7] every agent starts over: publish it once more, delete its folder, drop registrations of dead Codex
     #      processes and branches the default branch or a submodule's HEAD has, then prune what nothing reaches
     for FILE in "$LOCK_FOLDER"/view/*; do
         if [ ! -f "$FILE" ]; then continue; fi
-        read -r _ _ BRANCH CLAUDE _ < "$FILE"
+        read -r _ _ BRANCH CODEX _ < "$FILE"
         AGENT_FOLDER=$(forkfolder "$BRANCH")
         if [ "$AGENT_FOLDER" != "$FORK_FOLDER" ]; then
             env -C "$PROJ_FOLDER" "$HERE/publish.sh" "$BRANCH"
         fi
         chmod -R u+rwx "$AGENT_FOLDER" 2>/dev/null
         rm -rf "$AGENT_FOLDER"
-        if ! kill -0 "$CLAUDE" 2>/dev/null; then rm -f "$FILE"; fi
+        if ! kill -0 "$CODEX" 2>/dev/null; then rm -f "$FILE"; fi
     done
     git --git-dir="$REAL_GIT" for-each-ref --format='%(refname)' refs/heads/ | while read -r REF; do
         case $REF in
@@ -431,7 +431,7 @@ dropview() (
     exit "$RC"
 )
 HERE=$(dirname "$(readlink -f "$0")")
-export CLAUDE_PID=${CLAUDE_PID:-$PPID}
+export CODEX_PID=${CODEX_PID:-$PPID}
 NAME=${1:-}
 PROJ_FOLDER=$(outermost "$PWD")
 REAL_GIT=$PROJ_FOLDER/.git
@@ -481,7 +481,7 @@ if [ -n "$DELETE" ]; then dropview; exit; fi
 # [2] a project without a commit has nothing to view: a person's command runs unsandboxed, an agent's under whitelist.sh
 if ! git -C "$PROJ_FOLDER" rev-parse --verify -q HEAD > /dev/null 2>&1; then
     if [[ $NAME != session-* ]]; then exec "${RUN[@]}"; fi
-    exec "$HERE/whitelist.sh" "$HOME/.claude/sandbox/whitelist.txt" <(printf 'rw %s\nguard %s\n' "$PROJ_FOLDER" "$PROJ_FOLDER") \
+    exec "$HERE/whitelist.sh" "$HOME/.codex/sandbox/whitelist.txt" <(printf 'rw %s\nguard %s\n' "$PROJ_FOLDER" "$PROJ_FOLDER") \
         -- --unshare-pid --die-with-parent --chdir "$PWD" -- "${RUN[@]}"
 fi
 
@@ -505,7 +505,7 @@ REGISTERED=''
 if [ -s "$LOCK_FILE" ]; then read -r _ _ REGISTERED _ < "$LOCK_FILE"; fi
 if [ "$REGISTERED" != "$BRANCH" ]; then
     GENERATION=$(cat "$LOCK_FOLDER/generation" 2> /dev/null || true)
-    printf -- '- %s %s %s\n' "${GENERATION:-0}" "$BRANCH" "$CLAUDE_PID" > "$LOCK_FILE"
+    printf -- '- %s %s %s\n' "${GENERATION:-0}" "$BRANCH" "$CODEX_PID" > "$LOCK_FILE"
 fi
 
 # [6] the gate, shared until the command is published, never inherited by a child; then the registration's lock
@@ -535,12 +535,12 @@ if [ "$SEEN" != "$GENERATION" ]; then
     fi
     chmod -R u+rwx "$FORK_FOLDER" 2>/dev/null
     rm -rf "$FORK_FOLDER"
-    printf -- '- %s %s %s\n' "$GENERATION" "$BRANCH" "$CLAUDE_PID" > "$LOCK_FILE"
+    printf -- '- %s %s %s\n' "$GENERATION" "$BRANCH" "$CODEX_PID" > "$LOCK_FILE"
 fi
 
 # [8] the privatized .git view: own HEAD, index, refs and config, objects staged here and read from real through
 #     .git/alt, a link the real .git holds to itself, and one such git folder for each real submodule; an agent's
-#     .git, not a submodule's, is a sparse checkout without .claude, which stays the real project's
+#     .git, not a submodule's, is a sparse checkout without .codex, which stays the real project's
 FRESH=''
 if [ ! -e "$PRIVATE/HEAD" ]; then
     survey "$REAL_GIT"
@@ -567,7 +567,7 @@ if [ ! -e "$PRIVATE/HEAD" ]; then
                  gitdir "$BUILD/.git" config core.sparseCheckout true &&
                  gitdir "$BUILD/.git" config core.sparseCheckoutCone false &&
                  gitdir "$BUILD/.git" config sparse.expectFilesOutsideOfPatterns true &&
-                 mkdir -p "$BUILD/.git/info" && printf '/*\n!.claude/\n' > "$BUILD/.git/info/sparse-checkout"; }; } &&
+                 mkdir -p "$BUILD/.git/info" && printf '/*\n!.codex/\n!.agents/\n' > "$BUILD/.git/info/sparse-checkout"; }; } &&
            gitdir "$BUILD/.git" config alias.checkpoint "!$HERE/requestcheckpoint.sh ${DEFAULT#refs/heads/}" &&
            mkdir -p "$BUILD/.git/refs/remotes/saddler" "$BUILD/.git/objects/info" &&
            printf '%s\n' "$REAL_GIT/alt/objects" > "$BUILD/.git/objects/info/alternates" &&
@@ -590,7 +590,7 @@ fi
 #     real branches, real .git read-only at .git/alt with its saddler folder covered, every other .git folder in
 #     the project read-only; neither the holder nor its watcher keeps the gate or the registration's lock;
 #     a new view checks its branches out over the base, writing only files that differ from real;
-#     an agent's marks .claude skip-worktree first, so it is never written
+#     an agent's marks .codex skip-worktree first, so it is never written
 #     every holder sits on the whole host, ssh drop-ins covered, and an agent's commands run inside whitelist.sh's
 #     bare root, see [10];
 #     an agent's holder starts a private Xvfb, on an abstract socket only, and writes its display number to the
@@ -639,7 +639,7 @@ if [ -z "$LIVE" ]; then
     BORN=$(starttime "$HOLDER")
     echo go >&192
     exec 192>&-
-    CHECKOUT='git read-tree "$1" && { [ "$(git config core.sparseCheckout)" != true ] || git ls-files -z -- ":(glob)**/.claude/**" | git update-index -z --skip-worktree --stdin; } && { git update-index -q --refresh > /dev/null; git read-tree -m -u "$1" "$2"; }'
+    CHECKOUT='git read-tree "$1" && { [ "$(git config core.sparseCheckout)" != true ] || git ls-files -z -- ":(glob)**/.codex/**" ":(glob)**/.agents/**" | git update-index -z --skip-worktree --stdin; } && { git update-index -q --refresh > /dev/null; git read-tree -m -u "$1" "$2"; }'
     if [ -n "$FRESH" ]; then
         FAILED=''
         nsenter -t "$HOLDER" -U -m -p --preserve-credentials -- env -C "$PROJ_FOLDER" \
@@ -659,14 +659,14 @@ if [ -z "$LIVE" ]; then
             exit 1
         fi
     fi
-    printf '%s %s %s %s %s\n' "$HOLDER" "$GENERATION" "$BRANCH" "$CLAUDE_PID" "$BORN" > "$LOCK_FILE"
+    printf '%s %s %s %s %s\n' "$HOLDER" "$GENERATION" "$BRANCH" "$CODEX_PID" "$BORN" > "$LOCK_FILE"
     setsid bash -c 'while kill -0 "$0" 2>/dev/null && kill -0 "$1" 2>/dev/null; do sleep 1; done; kill -KILL "$1" 2>/dev/null' \
-        "$CLAUDE_PID" "$HOLDER" 189<&- 195>&- </dev/null >/dev/null 2>&1 &
+        "$CODEX_PID" "$HOLDER" 189<&- 195>&- </dev/null >/dev/null 2>&1 &
 fi
 flock -u 195
 
 # [10] run the command in the holder; an agent's inside whitelist.sh's bare root with its own PID namespace, so it
-#      reaches none of the holder's processes, its project the view, its .claude read-only, on the private display
+#      reaches none of the holder's processes, its project the view, its .codex read-only, on the private display
 WRAP=()
 CWD=$PWD
 if [ ! -d "/proc/$HOLDER/root$CWD" ]; then CWD=$PROJ_FOLDER; fi
@@ -677,7 +677,7 @@ if [[ $BRANCH == session-* ]]; then
     { read -r NUMBER < "$FORK_FOLDER/display"; } 2>/dev/null
     if [[ $NUMBER =~ ^[0-9]+$ ]]; then SCREEN=(-u WAYLAND_DISPLAY -u XDG_SESSION_TYPE "DISPLAY=:$NUMBER"); fi
     exec {LINES}< <(printf 'rw %s\nguard %s\n' "$PROJ_FOLDER" "$PROJ_FOLDER")
-    WRAP=("$HERE/whitelist.sh" "$HOME/.claude/sandbox/whitelist.txt" "/dev/fd/$LINES" \
+    WRAP=("$HERE/whitelist.sh" "$HOME/.codex/sandbox/whitelist.txt" "/dev/fd/$LINES" \
           -- --unshare-pid --die-with-parent --chdir "$CWD" --)
 fi
 nsenter -t "$HOLDER" -U -m -p --preserve-credentials -- env -C "$CWD" "${SCREEN[@]}" "${WRAP[@]}" "${RUN[@]}" 189<&- 195>&- || rc=$?

@@ -1,12 +1,11 @@
 {
-  "worktree": { "bgIsolation": "none" },
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/forkify/sessionstartsandbox.py\"",
+            "command": "python3 \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.codex/hooks/sessionstartsandbox.py\"",
             "timeout": 10
           }
         ]
@@ -14,11 +13,11 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Agent|Bash|Monitor|Write|Edit|NotebookEdit|Read|Grep|Glob",
+        "matcher": "^(Bash|apply_patch|spawn_agent|view_image)$",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/forkify/pretoolusewrite.py\" || exit 2",
+            "command": "python3 \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.codex/hooks/pretoolusewrite.py\" || exit 2",
             "timeout": 110
           }
         ]

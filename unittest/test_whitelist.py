@@ -31,9 +31,11 @@ class AllowTest(SandboxCase):
         self.assertIn("git version", done.stdout)
 
     def testguard(self) -> None:
-        self.assertIn("Read-only", self.allow("echo x > .claude/x").stderr)
-        (self.root / "sub" / ".claude").mkdir(parents=True)
-        self.assertIn("Read-only", self.allow("echo x > sub/.claude/x").stderr)
+        self.assertIn("Read-only", self.allow("echo x > .codex/x").stderr)
+        (self.root / ".agents").mkdir()
+        self.assertIn("Read-only", self.allow("echo x > .agents/x").stderr)
+        (self.root / "sub" / ".codex").mkdir(parents=True)
+        self.assertIn("Read-only", self.allow("echo x > sub/.codex/x").stderr)
         done = self.allow("echo x >> .git/config; touch .git/hooks/x; echo x > .git/fine; echo rc=$?")
         self.assertEqual(done.stdout, "rc=0\n", done.stderr)
         self.assertEqual(done.stderr, "")
@@ -104,9 +106,9 @@ class AllowTest(SandboxCase):
         self.assertNotIn("ran", done.stdout)
 
     def testguardlast(self) -> None:
-        done = self.allow("ls -A '%s'; cat '%s/.claude/settings.json'; echo x > '%s/.claude/x'" % ((self.root,) * 3),
+        done = self.allow("ls -A '%s'; cat '%s/.codex/hooks.json'; echo x > '%s/.codex/x'" % ((self.root,) * 3),
                           options=("--tmpfs", str(self.root)))
-        self.assertEqual(done.stdout, ".claude\n{}\n", done.stderr)
+        self.assertEqual(done.stdout, ".codex\n{}\n", done.stderr)
         self.assertIn("Read-only", done.stderr)
 
     def testusage(self) -> None:

@@ -3,7 +3,7 @@ name: autonomous
 description: structured ledger for autonomous tasks. trigger when on goal start, update or goal not reached. 
 ---
 
-Work the task the user gave with `/autonomous` as a search tree kept in one file. First ask the user for the file's
+Work the task the user gave with `$autonomous` as a search tree kept in one file. First ask the user for the file's
 path. If the file exists, `show` it and resume; otherwise `init` it with the task as G1. For an open goal, add
 approaches (A) that could reach it and invalidations (E) that could prove it impossible. Each A is one complete version.
 Each test or profile you run is a G under the A or E it serves, and every run is journaled in a commit.

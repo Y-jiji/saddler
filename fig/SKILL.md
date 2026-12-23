@@ -1,7 +1,6 @@
 ---
 name: fig
 description: applicable to illustrations and plots
-disable-model-invocation: true
 ---
 
 # Reference File

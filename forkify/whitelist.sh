@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # whitelist.sh [WHITELIST...] -- [BWRAP_OPTION...] -- [COMMAND...]
 # bwrap on a bare root: the host /dev, a fresh /proc, the top-level symlinks, library and PATH folders and the dot
-# entries in ~ read-only, then each WHITELIST's lines in order, then the BWRAP_OPTIONs as given, then the .claude
+# entries in ~ read-only, then each WHITELIST's lines in order, then the BWRAP_OPTIONs as given, then the .codex
 # folders of the guard lines read-only, so they also cover what the options mounted; COMMAND defaults to bash.
 # A line is a mode and a path, the rest of the line, ~ expanded, a missing one skipped:
 #   ro PATH, rw PATH       read-only, read-write; a socket is refused, which read-only cannot restrict
 #   private PATH           a folder with a throwaway upper, gone when the sandbox ends
-#   guard PATH             every .claude below PATH outside a folder holding its own .git, read-only
+#   guard PATH             every .codex and .agents below PATH outside a folder holding its own .git, read-only
 #   dbus-system NAME RULE  a system bus call matching RULE on NAME, let through xdg-dbus-proxy
 set -euo pipefail
 FILES=()
@@ -20,19 +20,19 @@ if [ $# -eq 0 ]; then
 fi
 shift
 if [ $# -eq 0 ]; then set -- bash; fi
-# claudes FOLDER: every .claude below FOLDER outside a folder holding its own .git, such as a submodule, NUL-separated
-claudes() {
+# guardpaths FOLDER: every .codex and .agents below FOLDER outside a folder holding its own .git, such as a submodule, NUL-separated
+guardpaths() {
     local P R
-    local -a REPOS=() CLAUDES=()
+    local -a REPOS=() GUARDED=()
     while IFS= read -r -d '' P; do
         case $P in
             g"$1") ;;
             g*) REPOS+=("${P#g}") ;;
-            *) CLAUDES+=("${P#c}") ;;
+            *) GUARDED+=("${P#c}") ;;
         esac
-    done < <(find "$1" -name .git -printf 'g%h\0' -prune -o ! -type l -name .claude -printf 'c%p\0' -prune)
+    done < <(find "$1" -name .git -printf 'g%h\0' -prune -o ! -type l \( -name .codex -o -name .agents \) -printf 'c%p\0' -prune)
     wait $! || return 1
-    for P in "${CLAUDES[@]}"; do
+    for P in "${GUARDED[@]}"; do
         for R in "${REPOS[@]}"; do if [[ $P == "$R"/* ]]; then continue 2; fi; done
         printf '%s\0' "$P"
     done
@@ -87,8 +87,8 @@ if [ ${#FILES[@]} -gt 0 ]; then
 fi
 if [ -d "${TMPDIR:-}" ]; then args+=(--bind "$TMPDIR" "$TMPDIR"); fi
 if [ -e /.realgit ]; then args+=(--ro-bind /.realgit "$(readlink -f "$(command -v git)")"); fi
-# [5] empty covers: X11, Claude daemon sockets, ssh drop-ins
-for d in /tmp/.X11-unix "/tmp/cc-daemon-$UID" /etc/ssh/ssh_config.d; do
+# [5] empty covers: X11, ssh drop-ins
+for d in /tmp/.X11-unix /etc/ssh/ssh_config.d; do
     if [ -d "$d" ]; then args+=(--tmpfs "$d" --remount-ro "$d"); fi
 done
 # [6] system bus: the dbus-system calls through xdg-dbus-proxy, which ends once the sandbox lets go of its sync fd
@@ -110,9 +110,9 @@ if [ ${#CALLS[@]} -gt 0 ]; then
 fi
 # [7] the BWRAP_OPTIONs, as given
 args+=("${OPTIONS[@]}")
-# [8] the .claude folders of the guard lines, read-only, after the options so they also cover what those mounted
+# [8] the .codex folders of the guard lines, read-only, after the options so they also cover what those mounted
 for GUARD in "${GUARDS[@]}"; do
-    while IFS= read -r -d '' P; do args+=(--ro-bind "$P" "$P"); done < <(claudes "$GUARD")
+    while IFS= read -r -d '' P; do args+=(--ro-bind "$P" "$P"); done < <(guardpaths "$GUARD")
     wait $! || { echo "whitelist.sh: cannot scan $GUARD" >&2; exit 1; }
 done
 exec bwrap "${args[@]}" --remount-ro / -- "$@"

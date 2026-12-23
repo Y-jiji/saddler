@@ -23,7 +23,17 @@ class InstallTest(unittest.TestCase):
     def install(self, *names: str) -> None:
         """Run install.sh on the named skills, or all, declining to overwrite skills it installed before."""
         subprocess.run(["bash", str(INSTALL), *names], input="n\n" * 20, capture_output=True, text=True, check=True,
-                       env={**os.environ, "HOME": str(self.home), "CLAUDE_SKILLS_DIR": str(self.home / "skills")})
+                       env={**os.environ, "HOME": str(self.home), "CODEX_SKILLS_DIR": str(self.home / "skills")})
+
+    def testdefaults(self) -> None:
+        subprocess.run(["bash", str(INSTALL)], env={"HOME": str(self.home)}, capture_output=True, check=True)
+        skills = self.home / ".agents" / "skills"
+        self.assertEqual({p.name for p in skills.iterdir()}, {"fig", "forkify", "lint", "ui", "autonomous", "deslop"})
+        for name in ("fig", "forkify", "lint"):
+            policy = skills / name / "agents" / "openai.yaml"
+            self.assertIn("allow_implicit_invocation: false", policy.read_text())
+        self.assertTrue((skills / "forkify" / "hooks.json").is_file())
+        self.assertTrue((self.home / ".codex" / "AGENTS.md").is_file())
 
     def testbashrc(self) -> None:
         self.bashrc.write_text("before\n")
@@ -35,7 +45,7 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(text.count(BEGIN), 1)
         self.assertIn("before\n", text)
         self.assertIn("after\n", text)
-        self.assertIn('forkshell() { "$HOME/.claude/saddler/forkshell.sh" "$@"; }', text)
+        self.assertIn('forkshell() { "$HOME/.codex/saddler/forkshell.sh" "$@"; }', text)
 
     def testsymlink(self) -> None:
         target = self.home / "dotfiles" / "bashrc"
@@ -48,7 +58,7 @@ class InstallTest(unittest.TestCase):
         self.assertIn(BEGIN, target.read_text())
 
     def testwhitelist(self) -> None:
-        box = self.home / ".claude" / "sandbox"
+        box = self.home / ".codex" / "sandbox"
         box.mkdir(parents=True)
         (box / "whitelist.txt").write_text("ro /mine\n")
         self.install("forkify")
@@ -63,26 +73,26 @@ class InstallTest(unittest.TestCase):
         skills = self.home / "skills"
         self.install("lint")
         self.assertEqual([path.name for path in skills.iterdir()], ["lint"])
-        self.assertFalse((self.home / ".claude" / "saddler").exists())
+        self.assertFalse((self.home / ".codex" / "saddler").exists())
         self.assertFalse(self.bashrc.exists())
         (skills / "lint" / "SKILL.md").write_text("old\n")
         self.install("lint")
         self.assertNotEqual((skills / "lint" / "SKILL.md").read_text(), "old\n")
         self.install("forkify")
-        self.assertTrue((self.home / ".claude" / "saddler" / "sandbox.sh").exists())
+        self.assertTrue((self.home / ".codex" / "saddler" / "sandbox.sh").exists())
         self.assertIn(BEGIN, self.bashrc.read_text())
 
     def testsys(self) -> None:
-        claude = self.home / ".claude"
-        claude.mkdir()
-        (claude / "SYSTEM.md").write_text("mine\n")
+        codex = self.home / ".codex"
+        codex.mkdir()
+        (codex / "AGENTS.md").write_text("mine\n")
         self.install("sys")
-        self.assertEqual((claude / "SYSTEM.md").read_text(), (INSTALL.parent / "SYSTEM.md").read_text())
-        self.assertEqual((claude / "SYSTEM.md.old").read_text(), "mine\n")
+        self.assertEqual((codex / "AGENTS.md").read_text(), (INSTALL.parent / "SYSTEM.md").read_text())
+        self.assertEqual((codex / "AGENTS.md.old").read_text(), "mine\n")
         self.assertFalse((self.home / "skills").exists())
-        (claude / "SYSTEM.md").unlink()
+        (codex / "AGENTS.md").unlink()
         self.install("lint")
-        self.assertFalse((claude / "SYSTEM.md").exists())
+        self.assertFalse((codex / "AGENTS.md").exists())
 
     def testunknown(self) -> None:
         with self.assertRaises(subprocess.CalledProcessError):
@@ -90,13 +100,13 @@ class InstallTest(unittest.TestCase):
         self.assertFalse((self.home / "skills").exists())
         self.assertFalse(self.bashrc.exists())
 
-    def teststale(self) -> None:
+    def testunrelated(self) -> None:
         names = ("mathguide", "optimize", "evalguide", "codeguide", "fileguard", "production")
         for name in names:
             (self.home / "skills" / name).mkdir(parents=True)
         self.install("lint")
         for name in names:
-            self.assertFalse((self.home / "skills" / name).exists())
+            self.assertTrue((self.home / "skills" / name).exists())
 
 
 if __name__ == "__main__":

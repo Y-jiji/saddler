@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # install.sh [NAME...]
-# Install every folder holding a SKILL.md as a personal Claude Code skill
+# Install every folder holding a SKILL.md as a personal Codex skill
 # (hard copy, no symlink), or only the skills named by their SKILL.md name;
 # a named skill is overwritten without asking.
-# NAME sys, or a run without NAME, installs SYSTEM.md as ~/.claude/SYSTEM.md.
+# NAME sys, or a run without NAME, installs SYSTEM.md as ~/.codex/AGENTS.md.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SKILLS="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
+SKILLS="${CODEX_SKILLS_DIR:-$HOME/.agents/skills}"
 
 # the skills by name; an unknown NAME installs nothing
 NAMES=()
@@ -25,36 +25,26 @@ done
 ALL=$#
 picked() { [ "$ALL" -eq 0 ] || [ -n "${WANT[$1]:-}" ]; }
 
-# skills saddler no longer ships, left behind by an earlier install
-rm -rf "$SKILLS/mathguide"
-rm -rf "$SKILLS/optimize"
-rm -rf "$SKILLS/evalguide"
-rm -rf "$SKILLS/codeguide"
-rm -rf "$SKILLS/fileguard"
-rm -rf "$SKILLS/ui"
-rm -rf "$SKILLS/production"
-
-# SYSTEM.md to ~/.claude, on NAME sys or a run without NAME; the previous one kept as SYSTEM.md.old when it differs
+# SYSTEM.md to ~/.codex, on NAME sys or a run without NAME; the previous one kept as AGENTS.md.old when it differs
 if picked sys; then
-    mkdir -p "$HOME/.claude"
-    if [ -e "$HOME/.claude/SYSTEM.md" ] && ! cmp -s "$SRC/SYSTEM.md" "$HOME/.claude/SYSTEM.md"; then
-        cp "$HOME/.claude/SYSTEM.md" "$HOME/.claude/SYSTEM.md.old"
-        echo "kept the previous SYSTEM.md as $HOME/.claude/SYSTEM.md.old"
+    mkdir -p "$HOME/.codex"
+    if [ -e "$HOME/.codex/AGENTS.md" ] && ! cmp -s "$SRC/SYSTEM.md" "$HOME/.codex/AGENTS.md"; then
+        cp "$HOME/.codex/AGENTS.md" "$HOME/.codex/AGENTS.md.old"
+        echo "kept the previous SYSTEM.md as $HOME/.codex/AGENTS.md.old"
     fi
-    cp "$SRC/SYSTEM.md" "$HOME/.claude/SYSTEM.md"
-    echo "installed SYSTEM.md -> $HOME/.claude/SYSTEM.md"
+    cp "$SRC/SYSTEM.md" "$HOME/.codex/AGENTS.md"
+    echo "installed SYSTEM.md -> $HOME/.codex/AGENTS.md"
 fi
 
 # forkify's shell scripts and registry, which run outside the project, and forkshell in ~/.bashrc;
 # the registry is replaced, the previous one kept as whitelist.txt.old when it differs
 if picked forkify; then
-    SADDLER="$HOME/.claude/saddler"
-    BOX="$HOME/.claude/sandbox"
+    SADDLER="$HOME/.codex/saddler"
+    BOX="$HOME/.codex/sandbox"
     mkdir -p "$SADDLER" "$BOX"
-    for NAME in sandbox whitelist publish requestcheckpoint forkshell statusline; do
+    for NAME in sandbox whitelist publish requestcheckpoint forkshell; do
         install -m 755 "$SRC/forkify/$NAME.sh" "$SADDLER/$NAME.sh"
     done
-    rm -f "$SADDLER/gitlock.sh" "$SADDLER/gitwrap.sh" "$SADDLER/overlayowner.sh" "$SADDLER/overlayfork.sh" "$SADDLER/checkpoint.sh" "$SADDLER/allowlist.sh"
     if [ -e "$BOX/whitelist.txt" ] && ! cmp -s "$SRC/forkify/whitelist.txt" "$BOX/whitelist.txt"; then
         cp "$BOX/whitelist.txt" "$BOX/whitelist.txt.old"
         echo "kept the previous whitelist as $BOX/whitelist.txt.old"
@@ -70,7 +60,7 @@ if picked forkify; then
     if [ -e "$BASHRC" ]; then
         awk -v b="$BEGIN" -v e="$END" '$0 == b { skip = 1; next } $0 == e { skip = 0; next } !skip' "$BASHRC" > "$TMP"
     fi
-    printf '%s\n' "$BEGIN" 'forkshell() { "$HOME/.claude/saddler/forkshell.sh" "$@"; }' "$END" >> "$TMP"
+    printf '%s\n' "$BEGIN" 'forkshell() { "$HOME/.codex/saddler/forkshell.sh" "$@"; }' "$END" >> "$TMP"
     cat "$TMP" > "$BASHRC"
     rm -f "$TMP"
     echo "registered forkshell in $BASHRC"
