@@ -42,7 +42,7 @@ if picked forkify; then
     SADDLER="$HOME/.codex/saddler"
     BOX="$HOME/.codex/sandbox"
     mkdir -p "$SADDLER" "$BOX"
-    for NAME in sandbox whitelist publish requestcheckpoint forkshell; do
+    for NAME in enter sandbox whitelist publish requestcheckpoint forkshell; do
         install -m 755 "$SRC/forkify/$NAME.sh" "$SADDLER/$NAME.sh"
     done
     if [ -e "$BOX/whitelist.txt" ] && ! cmp -s "$SRC/forkify/whitelist.txt" "$BOX/whitelist.txt"; then

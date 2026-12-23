@@ -11,17 +11,41 @@ import argparse
 import filecmp
 import json
 import os
+import re
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Final
 
 ROOT: Final = "~/Documents/Project"
 NEW: Final = ("pretoolusewrite.py", "sessionstartsandbox.py")
-SCRIPTS: Final = ("sandbox.sh", "whitelist.sh", "publish.sh", "requestcheckpoint.sh", "forkshell.sh")
+SCRIPTS: Final = ("enter.sh", "sandbox.sh", "whitelist.sh", "publish.sh", "requestcheckpoint.sh", "forkshell.sh")
 SKIP: Final = ("node_modules", "target")
 COMMIT: Final = "chore(.codex): update forkify hooks"
 WANTED: Final = json.loads(Path(__file__).with_name("hooks.json").read_text())["hooks"]
+
+
+def configure(path: Path) -> str:
+    """Add the startup setting without rewriting other TOML or replacing a user's BASH_ENV."""
+    template = Path(__file__).with_name("config.toml").read_text()
+    original = path.read_text() if path.exists() else ""
+    config = tomllib.loads(original)
+    policy = config.get("shell_environment_policy", {}).get("set", {})
+    startup = tomllib.loads(template)["shell_environment_policy"]["set"]["BASH_ENV"]
+    if "BASH_ENV" in policy:
+        if policy["BASH_ENV"] != startup:
+            raise ValueError("BASH_ENV already set")
+        return original
+    table = re.search(r"(?m)^\s*\[shell_environment_policy\.set\][ \t]*(?:#.*)?$", original)
+    if table:
+        updated = original[:table.end()] + "\n" + template.split("\n", 1)[1] + original[table.end():]
+    else:
+        updated = original + ("\n" if original else "") + template
+    config.setdefault("shell_environment_policy", {}).setdefault("set", {})["BASH_ENV"] = startup
+    if tomllib.loads(updated) != config:
+        raise ValueError("cannot safely add BASH_ENV")
+    return updated
 
 
 def register(settings: dict) -> bool:
@@ -93,13 +117,14 @@ def commit(project: Path, paths: list[Path], apply: bool) -> str:
     return "commit the .codex changes to " + branch
 
 
-def migrate(project: Path, apply: bool) -> list[str]:
+def migrate(project: Path, apply: bool, setup: bool = False) -> list[str]:
     """What updating one project does, one line per action, and with apply also
     does it; empty when it is current or does not use forkify. SHAME(TALLFUNC)"""
     here = Path(__file__).resolve().parent
     own = project / "forkify"
-    if (own / Path(__file__).name).is_file():
-        if own.resolve() == here:
+    source = own.resolve() == here
+    if not setup and (own / Path(__file__).name).is_file():
+        if source:
             return []
         files = [p.name for p in here.iterdir() if p.is_file()]
         differ = sorted(name for name in files
@@ -113,24 +138,42 @@ def migrate(project: Path, apply: bool) -> list[str]:
         if not isinstance(settings, dict):
             raise ValueError
     except (OSError, ValueError):
+        if setup:
+            raise SystemExit(f"cannot read {path}")
         return ["cannot read .codex/hooks.json, left as is"]
     before = json.dumps(settings, sort_keys=True)
-    if not register(settings) and not any((hooksdir / name).is_file() for name in NEW):
-        return []
-    copies = [name for name in NEW if not (hooksdir / name).is_file()
+    if not source:
+        found = register(settings)
+        if not setup and not found and not any((hooksdir / name).is_file() for name in NEW):
+            return []
+    config = path.with_name("config.toml")
+    try:
+        updated = configure(config)
+    except (ValueError, OSError, AttributeError) as error:
+        if setup:
+            raise SystemExit(f"{config}: {error}") from error
+        return [f"cannot update {config}: {error}"]
+    copies = [name for name in (() if source else NEW) if not (hooksdir / name).is_file()
               or not filecmp.cmp(here / name, hooksdir / name, shallow=False)]
     actions += ["copy %s to .codex/hooks/" % name for name in copies]
     changed = [hooksdir / name for name in copies]
+    if not config.exists() or updated != config.read_text():
+        changed.append(config)
+        actions.append("configure Bash startup in .codex/config.toml")
     if json.dumps(settings, sort_keys=True) != before:
         actions.append("register the forkify hook entries")
         changed.append(path)
     if apply:
-        hooksdir.mkdir(parents=True, exist_ok=True)
+        if copies:
+            hooksdir.mkdir(parents=True, exist_ok=True)
+        if config in changed:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            config.write_text(updated)
         for name in copies:
             shutil.copy2(here / name, hooksdir / name)
         if path in changed:
             path.write_text(json.dumps(settings, indent=2) + "\n")
-    if changed and (line := commit(project, changed, apply)):
+    if changed and not setup and (line := commit(project, changed, apply)):
         actions.append(line)
     return actions
 
@@ -151,8 +194,17 @@ def main() -> None:
                     help="folder to scan for .codex (default: %(default)s)")
     ap.add_argument("--apply", action="store_true",
                     help="change the projects instead of only printing")
+    ap.add_argument("--setup", action="store_true", help="configure one project without committing")
     args = ap.parse_args()
     root = Path(args.root).expanduser()
+    if args.setup:
+        if not args.root or args.root == ROOT or not root.is_dir():
+            ap.error("--setup requires an existing project folder")
+        if installed():
+            ap.error("install the current forkify scripts before setup")
+        for action in migrate(root.resolve(), True, setup=True):
+            print(action)
+        return
     count = 0
     for project in findprojects(root):
         actions = migrate(project, args.apply)

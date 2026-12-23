@@ -2,8 +2,8 @@
 # forkshell.sh NAME [-- COMMAND...] | forkshell.sh NAME delete
 # COMMAND, or an interactive bash when -- or COMMAND is missing, on the view of branch NAME, the name used as is
 # for the branch, the folder .git/saddler/view/NAME and the registration .git/saddler/lock/view/NAME. A NAME
-# starting with session- is a Codex agent's view: session-SESSION for a session's main agent,
-# session-SESSION-agent-AGENT for a subagent. Any other NAME is a person's view, of that branch if it exists, else
+# starting with session- is a Codex thread's view: session-THREAD, including for a subagent.
+# Any other NAME is a person's view, of that branch if it exists, else
 # of a new one from the base; the default branch is refused. CODEX_PID is the Codex process, default the parent;
 # the project is the one holding the current folder.
 # The view is an overlay of the real project and a privatized .git, holding one privatized git folder per

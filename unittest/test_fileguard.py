@@ -3,7 +3,7 @@
 import fcntl
 import json
 import os
-import shlex
+import tomllib
 import shutil
 import signal
 import subprocess
@@ -16,7 +16,8 @@ from typing import Final
 REPO: Final = Path(__file__).resolve().parent.parent
 FILEGUARD: Final = REPO / "forkify"
 HOOK: Final = FILEGUARD / "pretoolusewrite.py"
-SCRIPTS: Final = ("sandbox.sh", "whitelist.sh", "publish.sh", "requestcheckpoint.sh", "forkshell.sh")
+SCRIPTS: Final = ("enter.sh", "sandbox.sh", "whitelist.sh", "publish.sh", "requestcheckpoint.sh", "forkshell.sh")
+STARTUP: Final = tomllib.loads((FILEGUARD / "config.toml").read_text())["shell_environment_policy"]["set"]
 WHITELIST: Final = "ro /usr\nro /etc\n"
 
 
@@ -84,13 +85,13 @@ class SandboxCase(unittest.TestCase):
     def environ(self, session: str, codex: subprocess.Popen[bytes]) -> dict[str, str]:
         """The environment Codex would give a shell."""
         return {**os.environ, "HOME": str(self.home), "TMPDIR": str(self.home / "tmp"),
-                "CODEX_THREAD_ID": session, "CODEX_PID": str(codex.pid)}
+                "CODEX_THREAD_ID": session, "CODEX_SESSION_ID": session, "CODEX_PID": str(codex.pid)}
 
     def shell(self, command: str, session: str = "s-1", codex: subprocess.Popen[bytes] | None = None,
               cwd: Path | None = None, agent: str | None = None) -> subprocess.CompletedProcess[str]:
-        """Run the arguments PreToolUse supplies to sandbox.sh."""
-        env = self.environ(session, codex or self.first)
-        return subprocess.run([str(self.saddler / "sandbox.sh"), session, agent or "", command],
+        """Start a Codex shell in the given thread."""
+        env = {**self.environ(session, codex or self.first), **STARTUP, "CODEX_THREAD_ID": agent or session}
+        return subprocess.run(["bash", "-c", command],
                               capture_output=True, text=True, env=env, cwd=cwd or self.root, timeout=60)
 
     def holder(self, name: str) -> int:
@@ -123,17 +124,10 @@ class HookTest(SandboxCase):
         return json.loads(done.stdout) if done.stdout else {}
 
     def testbash(self) -> None:
-        for agent in ("", "a1"):
-            command = "echo 'a'\necho b; touch made"
-            output = self.runhook({"tool_name": "Bash", "agent_id": agent, "tool_input": {"command": command}})
-            decision = output["hookSpecificOutput"]
-            self.assertEqual(decision["permissionDecision"], "allow")
-            updated = decision["updatedInput"]["command"]
-            self.assertEqual(shlex.split(updated), ["exec", str(self.saddler / "sandbox.sh"), "s-1", agent, command])
-            done = subprocess.run(["bash", "-c", updated], cwd=self.root, env=self.environ("s-1", self.first),
-                                  capture_output=True, text=True)
-            self.assertEqual(done.stdout, "a\nb\n", done.stderr)
-            self.assertFalse((self.root / "made").exists())
+        call = {"tool_name": "Bash", "tool_input": {"command": "touch made"}}
+        self.assertEqual(self.runhook(call)["hookSpecificOutput"]["permissionDecision"], "deny")
+        shutil.copy2(FILEGUARD / "config.toml", self.root / ".codex")
+        self.assertEqual(self.runhook(call), {})
 
     def testrefused(self) -> None:
         link = self.home / "tmp" / "link"
@@ -146,7 +140,7 @@ class HookTest(SandboxCase):
         self.assertEqual(self.runhook({"tool_name": "apply_patch"}), {})
 
     def testrecord(self) -> None:
-        self.runhook({"session_id": "s-9", "tool_name": "Bash", "tool_input": {"command": "ls"}})
+        self.runhook({"session_id": "s-9", "tool_name": "spawn_agent"})
         self.assertTrue((self.state / "session-s-9").is_dir())
         subprocess.run(["python3", str(FILEGUARD / "sessionstartsandbox.py")], check=True, text=True,
                        cwd=self.root, input=json.dumps({"session_id": "s-8"}), env=self.environ("s-8", self.first))
@@ -164,6 +158,27 @@ class HookTest(SandboxCase):
 class ShellTest(SandboxCase):
     """sandbox.sh on invocations shaped like Codex's."""
 
+    def testbang(self) -> None:
+        env = {**self.environ("s-1", self.first), **STARTUP}
+        done = subprocess.run(["bash", "-lc", "echo 'a b' > made\nbash -c 'cat made'; exit 17"],
+                              cwd=self.root, env=env, text=True, capture_output=True, timeout=20)
+        self.assertEqual((done.returncode, done.stdout), (17, "a b\n"), done.stderr)
+        self.assertEqual(self.shell("cat made").stdout, "a b\n")
+        self.assertFalse((self.root / "made").exists())
+
+    def testmissingstartup(self) -> None:
+        (self.saddler / "enter.sh").unlink()
+        done = self.shell("touch escaped")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertFalse((self.root / "escaped").exists())
+
+    def testmissingthread(self) -> None:
+        env = {**self.environ("s-1", self.first), **STARTUP}
+        del env["CODEX_THREAD_ID"]
+        done = subprocess.run(["bash", "-c", "touch escaped"], cwd=self.root, env=env, capture_output=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertFalse((self.root / "escaped").exists())
+
     def testconfined(self) -> None:
         done = self.shell("echo made > made; cat '%s/hidden'; cat target/art" % self.home)
         self.assertIn("No such file", done.stderr)
@@ -180,12 +195,12 @@ class ShellTest(SandboxCase):
 
     def testlayout(self) -> None:
         self.shell("true", agent="a1")
-        agent = self.state / "view" / "session-s-1-agent-a1"
+        agent = self.state / "view" / "session-a1"
         self.assertEqual({p.name for p in agent.iterdir()}, {"fork", "work", "git", "display"})
         self.assertEqual({p.name for p in self.state.iterdir()}, {"lock", "session-s-1", "view"})
         self.assertEqual(str((self.root / ".git" / "alt").readlink()), ".")
-        self.assertEqual((self.lock / "view" / "session-s-1-agent-a1").read_text().split()[1:3], ["0", "session-s-1-agent-a1"])
-        self.assertEqual(git(self.root, "rev-parse", "session-s-1-agent-a1"), self.base)
+        self.assertEqual((self.lock / "view" / "session-a1").read_text().split()[1:3], ["0", "session-a1"])
+        self.assertEqual(git(self.root, "rev-parse", "session-a1"), self.base)
         self.assertEqual((self.lock / "base").read_text().strip(), self.base)
         self.assertEqual(git(self.root, "config", "gc.pruneExpire"), "never")
 

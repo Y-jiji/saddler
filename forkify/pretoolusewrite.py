@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""PreToolUse hook. Run shell commands in the caller's view and refuse direct project access."""
+"""PreToolUse hook. Refuse direct project access outside the thread view."""
 
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 
@@ -33,13 +33,15 @@ def guard(payload: dict) -> dict:
     args = payload.get("tool_input") or {}
     root = record(payload)
     if tool == "Bash":
-        agent = payload.get("agent_id") or ""
-        if agent and not re.fullmatch(r"[A-Za-z0-9_@-][A-Za-z0-9_@.-]*", agent):
-            return denial("Invalid agent id")
-        script = Path.home() / ".codex" / "saddler" / "sandbox.sh"
-        command = shlex.join([str(script), payload["session_id"], agent, args["command"]])
-        return {"permissionDecision": "allow", "updatedInput": {**args, "command": "exec " + command}}
-
+        # Saddler's own hooks run from the checkout, even before project setup.
+        config = root / ".codex" / "config.toml"
+        template = Path(__file__).with_name("config.toml")
+        if config.is_file() and template.is_file():
+            policy = tomllib.loads(config.read_text()).get("shell_environment_policy", {})
+            expected = tomllib.loads(template.read_text())["shell_environment_policy"]["set"]
+            if policy.get("set", {}).get("BASH_ENV") == expected["BASH_ENV"]:
+                return {}
+        return denial("Run python3 forkify/migrate.py . --setup in a terminal and restart Codex.")
     head = subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=root, capture_output=True)
     if head.returncode:
         if tool == "spawn_agent":

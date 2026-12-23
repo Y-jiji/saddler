@@ -68,7 +68,7 @@ class CheckpointTest(CheckpointCase):
         self.assertEqual(git(self.root, "status", "--porcelain", "--untracked-files=no"), "")
         self.assertEqual(git(self.root, "rev-parse", "HEAD"), tip)
         self.assertEqual(git(self.root, "symbolic-ref", "HEAD"), "refs/heads/main")
-        self.assertFalse(self.exists("refs/heads/session-s-1-agent-a1"))
+        self.assertFalse(self.exists("refs/heads/session-a1"))
         self.assertEqual((self.lock / "base").read_text().strip(), tip)
         self.assertEqual((self.lock / "generation").read_text().strip(), "1")
         self.assertFalse((self.lock / "checkpointing").exists())
@@ -96,7 +96,7 @@ class CheckpointTest(CheckpointCase):
             fcntl.flock(f, fcntl.LOCK_EX)
             done = self.agent("git commit -q --allow-empty -m mine; git checkpoint")
         self.assertIn("another checkpoint is running", done.stderr)
-        self.assertFalse((self.state / "view" / "session-s-1-agent-a1" / "git" / "checkpoint").exists())
+        self.assertFalse((self.state / "view" / "session-a1" / "git" / "checkpoint").exists())
         self.assertEqual(git(self.root, "rev-parse", "main"), self.base)
 
     def testpreempt(self) -> None:
@@ -120,8 +120,8 @@ class CheckpointTest(CheckpointCase):
 
     def testrecover(self) -> None:
         self.agent("echo moved > a.txt; git commit -qam moved")
-        tip = git(self.root, "rev-parse", "session-s-1-agent-a1")
-        (self.lock / "request").write_text("%s\nrefs/heads/main\n1\n%s\n" % (tip, self.state / "view" / "session-s-1-agent-a1"))
+        tip = git(self.root, "rev-parse", "session-a1")
+        (self.lock / "request").write_text("%s\nrefs/heads/main\n1\n%s\n" % (tip, self.state / "view" / "session-a1"))
         (self.lock / "checkpointing").touch()
         done = self.shell("echo ran")
         self.assertEqual(done.stdout, "ran\n", done.stderr)

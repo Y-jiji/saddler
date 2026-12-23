@@ -35,6 +35,20 @@ class InstallTest(unittest.TestCase):
         self.assertTrue((skills / "forkify" / "hooks.json").is_file())
         self.assertTrue((self.home / ".codex" / "AGENTS.md").is_file())
 
+    def testsetup(self) -> None:
+        self.install("forkify")
+        project = self.home / "work"
+        project.mkdir()
+        skill = self.home / "skills" / "forkify"
+        env = {**os.environ, "HOME": str(self.home)}
+        for _ in range(2):
+            subprocess.run(["python3", str(skill / "migrate.py"), str(project), "--setup"],
+                           env=env, check=True, capture_output=True)
+        config = project / ".codex"
+        self.assertEqual((config / "config.toml").read_bytes(), (skill / "config.toml").read_bytes())
+        self.assertTrue((config / "hooks" / "sessionstartsandbox.py").exists())
+        self.assertTrue((self.home / ".codex" / "saddler" / "enter.sh").exists())
+
     def testbashrc(self) -> None:
         self.bashrc.write_text("before\n")
         self.install()

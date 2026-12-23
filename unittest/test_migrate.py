@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from typing import Final
@@ -15,7 +16,7 @@ MIGRATE: Final = FILEGUARD / "migrate.py"
 HOOKS: Final = ("pretoolusewrite.py", "sessionstartsandbox.py")
 GUARD: Final = 'python3 "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.codex/hooks/pretoolusewrite.py" || exit 2'
 START: Final = 'python3 "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.codex/hooks/sessionstartsandbox.py"'
-MATCHER: Final = "^(Bash|apply_patch|spawn_agent|view_image)$"
+MATCHER: Final = "^(apply_patch|spawn_agent|view_image)$"
 
 
 def entry(command: str, timeout: int, matcher: str = "") -> dict[str, object]:
@@ -64,6 +65,7 @@ class MigrateTest(unittest.TestCase):
     def current(self, name: str) -> Path:
         """A project with the wanted entries and hook files."""
         folder = self.project(name, {"hooks": currenthooks()})
+        shutil.copy2(FILEGUARD / "config.toml", folder / ".codex")
         (folder / ".codex" / "hooks").mkdir()
         for hook in HOOKS:
             shutil.copy2(FILEGUARD / hook, folder / ".codex" / "hooks" / hook)
@@ -122,6 +124,24 @@ class MigrateTest(unittest.TestCase):
         hooks = json.loads((folder / ".codex" / "hooks.json").read_text())["hooks"]
         self.assertEqual(hooks["PreToolUse"], [entry("echo mine", 3), entry(GUARD, 110, MATCHER)])
         self.assertIn("no project under", self.runscript())
+
+    def testconfig(self) -> None:
+        folder = self.current("one")
+        path = folder / ".codex" / "config.toml"
+        path.write_text('[shell_environment_policy.set] # mine\nSADDLER_BUILD = "make"\n[tui]\n')
+        self.runscript("--apply")
+        policy = tomllib.loads(path.read_text())["shell_environment_policy"]["set"]
+        self.assertEqual(policy["SADDLER_BUILD"], "make")
+        self.assertIn("enter.sh", policy["BASH_ENV"])
+        self.assertIn("no project under", self.runscript())
+
+    def testconflict(self) -> None:
+        folder = self.current("one")
+        path = folder / ".codex" / "config.toml"
+        text = 'shell_environment_policy.set.BASH_ENV = "/mine"\n'
+        path.write_text(text)
+        self.assertIn("already set", self.runscript("--apply"))
+        self.assertEqual(path.read_text(), text)
 
     def testunused(self) -> None:
         folder = self.project("one", {"hooks": {"Stop": [entry("echo mine", 3)]}})

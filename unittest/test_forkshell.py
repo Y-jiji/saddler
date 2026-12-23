@@ -66,8 +66,8 @@ class ForkShellTest(SandboxCase):
         self.assertEqual(self.shell("cat p.txt").stdout, "person\n")
 
     def testsubagent(self) -> None:
-        done = self.forkshell("session-s-1-agent-a1", "--", "git", "branch", "--show-current")
-        self.assertEqual(done.stdout, "session-s-1-agent-a1\n", done.stderr)
+        done = self.forkshell("session-a1", "--", "git", "branch", "--show-current")
+        self.assertEqual(done.stdout, "session-a1\n", done.stderr)
 
     def testdefault(self) -> None:
         done = self.forkshell("main", "--", "true")

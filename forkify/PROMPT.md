@@ -1,6 +1,6 @@
 # Agent View
 
-You work on your own view of the project: your file changes and commits are yours alone until published. After each Bash command, your branch is published as `session-<session>` or `session-<session>-agent-<agent>` for a subagent.
+You work on your own view of the project: your file changes and commits are yours alone until published. Bash commands and user `!` commands share the current thread's view. Each command publishes `session-<thread-id>`. Each subagent has its own thread.
 
 The real branches are under `saddler/`, read-only and always current. Merge or rebase onto `saddler/<default branch>` when you need others' work. Commit your work: uncommitted work is lost at the next checkpoint.
 

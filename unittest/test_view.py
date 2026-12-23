@@ -24,7 +24,7 @@ class ForkTest(SandboxCase):
 
     def branch(self, agent: str) -> str:
         """The branch of a subagent of session s-1."""
-        return "session-s-1-agent-" + agent
+        return "session-" + agent
 
     def fork(self, *command: str, agent: str = "a1", codex: int = 0,
              cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -127,7 +127,7 @@ class ForkTest(SandboxCase):
         self.assertEqual(len(lines), 1, lines)
         words = lines[0].split(" ", 2)[:2] + lines[0].split(" ", 2)[2].rsplit(" ", 1)
         self.assertEqual(words[1], "0")
-        self.assertTrue(words[2].endswith("agent-a1/fork"), words)
+        self.assertTrue(words[2].endswith("session-a1/fork"), words)
         self.assertGreaterEqual(int(words[3]), 100000)
 
     def testignored(self) -> None:

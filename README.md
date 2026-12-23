@@ -15,7 +15,7 @@ In Codex, type `$` and choose a skill.
 - `$fig` draws academic figures
 - `$ui` guides application design
 
-Forkify needs Linux. Install it before enabling this repository's hooks. Review the project hooks with `/hooks` and check that a shell command runs on a `session-` branch. Codex must permit the wrapper to write Git state and use mount namespaces. A workspace policy that protects `.git` can block it. See [forkify](forkify/SKILL.md) for the checks.
+Forkify needs Linux, Bash and Python 3.11 or newer. From a terminal in this checkout, run `bash install.sh forkify && python3 forkify/migrate.py . --setup`, then restart Codex. User `!` commands and agent Bash commands share one view per thread. Review the project hooks with `/hooks` and check that a shell command runs on a `session-` branch. Codex must permit the wrapper to write Git state and use mount namespaces. A workspace policy that protects `.git` can block it. See [forkify](forkify/SKILL.md) for the checks.
 
 # Design
 
