@@ -1,0 +1,4 @@
+interface:
+  display_name: "System Theme"
+  short_description: "Match Codex terminal colors to system appearance"
+  default_prompt: "Use $systheme to make Codex follow my system light and dark appearance."
