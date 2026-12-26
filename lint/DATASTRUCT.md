@@ -105,6 +105,7 @@
         + perform one operation with documented inputs, outputs and side effects
     + file as object and object class: 
         + the general principle is ALL states related to this object should be declared as arg by name or by value. 
+        + only `create` constructs an object. Both `create` and `delete` are idempotent. Other methods return a defined error if the object is absent.
         + `module.sh create [...FOLDER] [...VARPREFIX]` creates the folder and resources.
         + `module.sh delete [...FOLDER] [...VARPREFIX]` deletes the folder and resources.
         + `module.sh [METHOD] [...FOLDER] [...VARPREFIX]` works on the folder and resources.
