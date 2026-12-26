@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from typing import Final
 
-INSTALL: Final = Path(__file__).resolve().parent.parent / "workaround" / "codex-io" / "install.sh"
+INSTALL: Final = Path(__file__).resolve().parent.parent / "codex-io" / "install.sh"
 
 
 class CodexIoTest(unittest.TestCase):

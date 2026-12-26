@@ -28,8 +28,9 @@ class InstallTest(unittest.TestCase):
     def testdefaults(self) -> None:
         subprocess.run(["bash", str(INSTALL)], env={"HOME": str(self.home)}, capture_output=True, check=True)
         skills = self.home / ".agents" / "skills"
-        self.assertEqual({p.name for p in skills.iterdir()}, {"fig", "forkify", "lint", "ui", "autonomous", "deslop"})
-        for name in ("fig", "forkify", "lint"):
+        expected = {"fig", "forkify", "lint", "ui", "autonomous", "deslop", "systheme", "codex-io"}
+        self.assertEqual({p.name for p in skills.iterdir()}, expected)
+        for name in ("fig", "forkify", "lint", "codex-io"):
             policy = skills / name / "agents" / "openai.yaml"
             self.assertIn("allow_implicit_invocation: false", policy.read_text())
         self.assertTrue((skills / "forkify" / "hooks.json").is_file())
