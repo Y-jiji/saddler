@@ -93,6 +93,25 @@
         + annotate every parameter and return, no bare `Any`
     + comment: 
         + follow `"""` doxygen (https://www.doxygen.nl/manual/docblocks.html#pythonblocks)
++ **BASH**
+    + comment:
+        + place a `##` documentation block immediately before the declaration
+        + use `#` for implementation comments
+        + `@fn name arg [optional] args...` gives the calling convention
+        + `@param[in]` and `@param[in,opt]` describe required and optional positional arguments
+        + `@opt` describes a supported option
+        + `@var` documents a variable and its representation
+        + document every implicit input and output
+            + `@var[in]` reads a variable
+            + `@var[out]` assigns a result to a variable
+            + `@var[in,out]` reads and modifies a variable
+            + `@fd[in]` identifies a required open file descriptor
+        + `@stdin` and `@stdout` describe input and output formats
+        + `@exit` explains exit statuses
+        + `@pre` states preconditions and `@post` states guarantees on success
+        + `@remarks` covers exceptions and compatibility constraints
+        + omit inapplicable tags and descriptions obvious from the identifiers
+        + group identifiers that share a contract on one line
 + **TYPESCRIPT**
     + file / module layout: 
         + file name: `kebab-case.ts`
