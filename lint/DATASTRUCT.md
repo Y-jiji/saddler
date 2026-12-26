@@ -103,7 +103,8 @@
     + function:
         + perform one operation with documented inputs, outputs and side effects
     + object and object class: 
-        + the general principle is ALL states related to this object should be declared as arg. 
+        + declare all state arguments, folder layout and ownership once in the file-level `@object` block
+        + methods inherit that state and document only additional arguments and effects
         + `module.sh create [...FOLDER] [...VARPREFIX]` creates the folder and resources.
         + `module.sh delete [...FOLDER] [...VARPREFIX]` deletes the folder and resources.
         + `module.sh [METHOD] [...FOLDER] [...VARPREFIX]` works on the folder and resources.
@@ -114,7 +115,7 @@
         + `@param[in]` and `@param[in,opt]` describe required and optional positional arguments
         + `@opt` describes a supported option
         + `@var` documents a variable and its representation
-        + document every implicit input and output
+        + pass all other inputs explicitly and document outputs
             + `@var[in]` reads a variable
             + `@var[out]` assigns a result to a variable
             + `@var[in,out]` reads and modifies a variable
