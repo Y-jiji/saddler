@@ -25,6 +25,41 @@ class InstallTest(unittest.TestCase):
         subprocess.run(["bash", str(INSTALL), *names], input="n\n" * 20, capture_output=True, text=True, check=True,
                        env={**os.environ, "HOME": str(self.home), "CODEX_SKILLS_DIR": str(self.home / "skills")})
 
+    def testobjects(self) -> None:
+        """Each installed module works without its callers."""
+        self.install("forkify")
+        scripts = self.home / ".codex" / "saddler"
+        root = self.home / "project"
+        root.mkdir()
+        env = {"PATH": os.environ["PATH"], "HOME": str(self.home)}
+        name = "session-installed"
+        state = root / ".git" / "saddler"
+        view = state / "view" / name
+        record = state / "lock" / "view" / name
+
+        def run(*args: str | Path) -> str:
+            result = subprocess.run(args, cwd=root, env=env, capture_output=True, text=True, timeout=4)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout.strip()
+
+        run("git", "init", "-q", "-b", "main")
+        run("git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base", "--allow-empty")
+        run(scripts / "forkshell.sh", "human", "--", "true")
+        run(scripts / "forkshell.sh", "human", "delete")
+        (scripts / "forkshell.sh").unlink()
+        run(scripts / "project.sh", "create", root)
+        run(scripts / "project.sh", "open", root, name, str(os.getpid()))
+        (scripts / "project.sh").unlink()
+        policy = self.home / ".codex" / "sandbox" / "whitelist.txt"
+        holder = scripts / "holder.sh"
+        try:
+            run(scripts / "view.sh", "execute", view, record, root, policy, root, "touch", "private")
+            (scripts / "view.sh").unlink()
+            run(holder, "execute", record, view / "display", root, "test", "-f", "private")
+            self.assertFalse((root / "private").exists())
+        finally:
+            run(holder, "delete", record, view / "display")
+
     def testdefaults(self) -> None:
         subprocess.run(["bash", str(INSTALL)], env={"HOME": str(self.home)}, capture_output=True, check=True)
         skills = self.home / ".agents" / "skills"

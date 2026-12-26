@@ -78,8 +78,12 @@ class ForkTest(SandboxCase):
         tip = git(self.root, "rev-parse", self.branch("a1"))
         git(self.root, "update-ref", "refs/heads/" + self.branch("a1"), self.base)
         (self.root / "sub").mkdir()
-        done = subprocess.run([str(self.saddler / "publish.sh"), self.branch("a1")], capture_output=True, text=True,
+        name = self.branch("a1")
+        command = [self.saddler / "view.sh", "publish", self.folder / name,
+                   self.lock / "view" / name, self.root / ".git", self.base, "0"]
+        done = subprocess.run(command, capture_output=True, text=True,
                               env=self.environ("s-1", self.first), cwd=self.root / "sub", timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(git(self.root, "rev-parse", self.branch("a1")), tip, done.stderr)
 
     def testrewrite(self) -> None:

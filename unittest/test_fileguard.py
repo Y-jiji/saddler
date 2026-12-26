@@ -16,7 +16,10 @@ from typing import Final
 REPO: Final = Path(__file__).resolve().parent.parent
 FILEGUARD: Final = REPO / "forkify"
 HOOK: Final = FILEGUARD / "pretoolusewrite.py"
-SCRIPTS: Final = ("enter.sh", "sandbox.sh", "whitelist.sh", "publish.sh", "requestcheckpoint.sh", "forkshell.sh")
+SCRIPTS: Final = (
+    "enter.sh", "sandbox.sh", "whitelist.sh",
+    "holder.sh", "view.sh", "project.sh", "requestcheckpoint.sh", "forkshell.sh",
+)
 STARTUP: Final = tomllib.loads((FILEGUARD / "config.toml").read_text())["shell_environment_policy"]["set"]
 WHITELIST: Final = "ro /usr\nro /etc\n"
 

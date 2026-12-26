@@ -20,7 +20,10 @@ from typing import Final
 
 ROOT: Final = "~/Documents/Project"
 NEW: Final = ("pretoolusewrite.py", "sessionstartsandbox.py")
-SCRIPTS: Final = ("enter.sh", "sandbox.sh", "whitelist.sh", "publish.sh", "requestcheckpoint.sh", "forkshell.sh")
+SCRIPTS: Final = (
+    "enter.sh", "sandbox.sh", "whitelist.sh",
+    "holder.sh", "view.sh", "project.sh", "requestcheckpoint.sh", "forkshell.sh",
+)
 SKIP: Final = ("node_modules", "target")
 COMMIT: Final = "chore(.codex): update forkify hooks"
 WANTED: Final = json.loads(Path(__file__).with_name("hooks.json").read_text())["hooks"]
