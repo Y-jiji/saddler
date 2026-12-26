@@ -120,16 +120,6 @@ class ForkTest(SandboxCase):
         upper = self.folder / self.branch("a4") / "fork"
         self.assertEqual(sorted(str(p.relative_to(upper)) for p in upper.rglob("*") if not p.is_dir()), ["a.txt"])
 
-    def testsizelog(self) -> None:
-        self.fork("bash", "-c", "head -c 100000 /dev/zero > big")
-        self.fork("true")
-        lines = (self.state / "uppersize.log").read_text().splitlines()
-        self.assertEqual(len(lines), 1, lines)
-        words = lines[0].split(" ", 2)[:2] + lines[0].split(" ", 2)[2].rsplit(" ", 1)
-        self.assertEqual(words[1], "0")
-        self.assertTrue(words[2].endswith("session-a1/fork"), words)
-        self.assertGreaterEqual(int(words[3]), 100000)
-
     def testignored(self) -> None:
         done = self.fork("bash", "-c", "cat target/art; echo w > target/art; echo n > target/n")
         self.assertEqual(done.stdout, "art\n", done.stderr)

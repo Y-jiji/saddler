@@ -689,16 +689,8 @@ if [ "$rc" -ne 0 ] && ! kill -0 "$HOLDER" 2>/dev/null; then
     exit "$rc"
 fi
 
-# [11] publish the agent's branches, log a new largest size of the upper in this generation, let go of the gate
+# [11] publish the agent's branches, let go of the gate
 env -C "$PROJ_FOLDER" "$HERE/publish.sh" "$BRANCH" 189<&- 195>&-
-if [ -d "$FORK_FOLDER/fork" ]; then
-    SIZE=$(du -sb "$FORK_FOLDER/fork" 2>/dev/null | cut -f1)
-    LAST=$(grep -F " $GENERATION $FORK_FOLDER/fork " "$STATE_FOLDER/uppersize.log" 2>/dev/null | tail -n 1)
-    LAST=${LAST##* }
-    if [ -n "$SIZE" ] && [ "$SIZE" -gt "${LAST:-0}" ]; then
-        printf '%(%Y-%m-%dT%H:%M:%S)T %s %s %s\n' -1 "$GENERATION" "$FORK_FOLDER/fork" "$SIZE" >> "$STATE_FOLDER/uppersize.log"
-    fi
-fi
 exec 189<&- 195>&-
 
 # [12] the command ran git checkpoint
