@@ -95,7 +95,13 @@
         + follow `"""` doxygen (https://www.doxygen.nl/manual/docblocks.html#pythonblocks)
 + **BASH**
     + file / module layout: 
-        + each script either works like a function, or contain methods around an object. 
+        + each script implements a command, a function, or methods on an object
+    + command:
+        + expose a command-line interface to users or external programs
+        + document invocation, environment variables, standard streams, exit statuses and side effects
+        + coordinate functions and objects, delegating resource lifecycles to objects
+    + function:
+        + perform one operation with documented inputs, outputs and side effects
     + object and object class: 
         + `module.sh create [...FOLDER] [...VARPREFIX]` creates the folder and resources.
         + `module.sh delete [...FOLDER] [...VARPREFIX]` deletes the folder and resources.
