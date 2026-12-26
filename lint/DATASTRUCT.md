@@ -94,8 +94,14 @@
     + comment: 
         + follow `"""` doxygen (https://www.doxygen.nl/manual/docblocks.html#pythonblocks)
 + **BASH**
+    + file / module layout: 
+        + each script either works like a function, or contain methods around an object. 
+    + object and object class: 
+        + `module.sh create [...FOLDER] [...VARPREFIX]` creates the folder and resources.
+        + `module.sh delete [...FOLDER] [...VARPREFIX]` deletes the folder and resources.
+        + `module.sh [METHOD] [...FOLDER] [...VARPREFIX]` works on the folder and resources.
     + comment:
-        + place a `##` documentation block immediately before the declaration
+        + place a `##` documentation block immediately before func declaration
         + use `#` for implementation comments
         + `@fn name arg [optional] args...` gives the calling convention
         + `@param[in]` and `@param[in,opt]` describe required and optional positional arguments
