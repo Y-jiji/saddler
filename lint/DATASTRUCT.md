@@ -103,12 +103,10 @@
     + function:
         + perform one operation with documented inputs, outputs and side effects
     + object and object class: 
-        + declare all state arguments, folder layout and ownership once in the file-level `@object` block
-        + methods inherit that state and document only additional arguments and effects
         + `module.sh create [...FOLDER] [...VARPREFIX]` creates the folder and resources.
         + `module.sh delete [...FOLDER] [...VARPREFIX]` deletes the folder and resources.
         + `module.sh [METHOD] [...FOLDER] [...VARPREFIX]` works on the folder and resources.
-    + comment:
+    + comment (function):
         + place a `##` documentation block immediately before func declaration
         + use `#` for implementation comments
         + `@fn name arg [optional] args...` gives the calling convention
@@ -126,6 +124,9 @@
         + `@remarks` covers exceptions and compatibility constraints
         + omit inapplicable tags and descriptions obvious from the identifiers
         + group identifiers that share a contract on one line
+    + comment (object):
+        + declare all state arguments, folder layout and ownership once in the file-level `@object` block
+        + methods inherit that state and document only additional arguments and effects
 + **TYPESCRIPT**
     + file / module layout: 
         + file name: `kebab-case.ts`
