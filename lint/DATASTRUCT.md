@@ -95,18 +95,20 @@
         + follow `"""` doxygen (https://www.doxygen.nl/manual/docblocks.html#pythonblocks)
 + **BASH**
     + file / module layout: 
-        + each script implements a command, a function, or methods on an object
-    + command:
+        + each script implements a command, a free function, or methods on an object
+    + file as command:
         + expose a command-line interface to users or external programs
         + document invocation, environment variables, standard streams, exit statuses and side effects
         + coordinate functions and objects, delegating resource lifecycles to objects
-    + function:
+    + file as function:
+        + the general principle is ALL states related to this object should be declared as arg by name or by value. 
         + perform one operation with documented inputs, outputs and side effects
-    + object and object class: 
+    + file as object and object class: 
+        + the general principle is ALL states related to this object should be declared as arg by name or by value. 
         + `module.sh create [...FOLDER] [...VARPREFIX]` creates the folder and resources.
         + `module.sh delete [...FOLDER] [...VARPREFIX]` deletes the folder and resources.
         + `module.sh [METHOD] [...FOLDER] [...VARPREFIX]` works on the folder and resources.
-    + comment (function):
+    + comment (file as function / bash function):
         + place a `##` documentation block immediately before func declaration
         + use `#` for implementation comments
         + `@fn name arg [optional] args...` gives the calling convention
