@@ -12,7 +12,7 @@
 # NAME delete, outside any view, deletes the view of NAME, its registration, and branch NAME in the real project
 # and every real submodule; a command running in the view is killed and publishes nothing.
 # Its checkpoint function is the only code that changes the real project.
-if [ "${BASH_SOURCE[0]}" != "$0" ]; then
+if [[ ${BASH_SOURCE[0]} != "$0" && ${1-} != --objects ]]; then
     if [ -f ~/.bashrc ]; then . ~/.bashrc; fi
     PS1="(fork ${SADDLER_VIEW:-}) ${PS1:-\$ }"
     return
@@ -430,6 +430,153 @@ dropview() (
     echo "forkshell.sh: deleted the view of $BRANCH" >&2
     exit "$RC"
 )
+
+## @fn forkshell/prepare
+##   Populate the private Git directory and checkout tables.
+forkshell/prepare() {
+    FRESH=''
+    if [ ! -e "$PRIVATE/HEAD" ]; then
+        survey "$REAL_GIT"
+        if [ -z "${TIPS[.]}" ]; then
+            echo "forkshell.sh: there is no branch $BRANCH" >&2
+            exit 1
+        fi
+        for M in "${MODULES[@]}"; do
+            BASES[$M]=$(gitdir "$REAL_GIT/$M" rev-parse -q --verify HEAD)
+            if [ -z "${TIPS[$M]}" ] || ! gitdir "$REAL_GIT/$M" cat-file -e "${TIPS[$M]}^{commit}" 2>/dev/null; then
+                TIPS[$M]=${BASES[$M]}
+            fi
+        done
+        DEFAULT=$(defaultbranch)
+        mkdir -p "$FORK_FOLDER/fork" "$FORK_FOLDER/work" || exit 1
+        if [[ $(readlink "$REAL_GIT/alt") != . ]]; then ln -sfn . "$REAL_GIT/alt"; fi
+        BUILD=$(mktemp -d "$FORK_FOLDER/git.XXXXXX") || exit 1
+        FAILED=''
+        if ! { git init -q --template= --object-format="$(gitdir "$REAL_GIT" rev-parse --show-object-format)" "$BUILD" &&
+               gitdir "$BUILD/.git" symbolic-ref HEAD "refs/heads/$BRANCH" &&
+               gitdir "$BUILD/.git" config include.path "$REAL_GIT/alt/config" &&
+               gitdir "$BUILD/.git" config gc.auto 0 &&
+               { [[ $BRANCH != session-* ]] || {
+                     gitdir "$BUILD/.git" config core.sparseCheckout true &&
+                     gitdir "$BUILD/.git" config core.sparseCheckoutCone false &&
+                     gitdir "$BUILD/.git" config sparse.expectFilesOutsideOfPatterns true &&
+                     mkdir -p "$BUILD/.git/info" && printf '/*\n!.codex/\n!.agents/\n' > "$BUILD/.git/info/sparse-checkout"; }; } &&
+               gitdir "$BUILD/.git" config alias.checkpoint "!$HERE/requestcheckpoint.sh ${DEFAULT#refs/heads/}" &&
+               mkdir -p "$BUILD/.git/refs/remotes/saddler" "$BUILD/.git/objects/info" &&
+               printf '%s\n' "$REAL_GIT/alt/objects" > "$BUILD/.git/objects/info/alternates" &&
+               gitdir "$BUILD/.git" update-ref "refs/heads/$BRANCH" "${TIPS[.]}"; }; then
+            FAILED=1
+        fi
+        for M in "${MODULES[@]}"; do
+            if [ -z "$FAILED" ] && [ -n "${WORKTREE[$M]:-}" ] && ! privatize "$M" "$BUILD/.git"; then FAILED=1; fi
+        done
+        if [ -n "$FAILED" ] || ! mv -T "$BUILD/.git" "$PRIVATE"; then
+            rm -rf "$BUILD"
+            echo "forkshell.sh: cannot build the .git view of $BRANCH" >&2
+            exit 1
+        fi
+        rm -rf "$BUILD"
+        FRESH=1
+    fi
+}
+
+## @fn forkshell/start [base]
+##   Start a holder with the prepared checkout tables.
+forkshell/start() {
+    LAUNCH=(bwrap --dev-bind / /)
+    if [ -d /etc/ssh/ssh_config.d ]; then LAUNCH+=(--tmpfs /etc/ssh/ssh_config.d --remount-ro /etc/ssh/ssh_config.d); fi
+    HOLD='echo ready >&8; read -r _ <&7 && exec sleep infinity 7<&-; kill -KILL -1'
+    if [[ $BRANCH == session-* ]] && command -v Xvfb > /dev/null; then
+        HOLD='exec {P}< <(exec Xvfb -displayfd 1 -nolisten tcp -nolisten unix -screen 0 1920x1080x24 2> /dev/null 6>&- 7<&- 8>&-); '\
+'read -r -t 3 N <&$P && echo "$N" >&6; exec 6>&- {P}<&-; '$HOLD
+    fi
+    MOUNTS=()
+    while IFS= read -r M; do
+        if [ -d "$REAL_GIT/$M/refs/heads" ] && [ -d "$PRIVATE/$M/refs/remotes/saddler" ]; then
+            MOUNTS+=(--ro-bind "$REAL_GIT/$M/refs/heads" "$PROJ_FOLDER/.git/$M/refs/remotes/saddler")
+        fi
+    done < <(modules "$PRIVATE/modules" modules/)
+    while IFS= read -r -d '' M; do
+        MOUNTS+=(--ro-bind "$M" "$M")
+    done < <(find "$PROJ_FOLDER" -path "$PROJ_FOLDER/.git" -prune -o -name .git -type d -print0 -prune)
+    START=$(mktemp -d) || exit 1
+    mkfifo "$START/go" || exit 1
+    exec 192<>"$START/go"
+    setsid "${LAUNCH[@]}" --unshare-pid --proc /proc \
+        --overlay-src "$PROJ_FOLDER" --overlay "$FORK_FOLDER/fork" "$FORK_FOLDER/work" "$PROJ_FOLDER" \
+        --bind "$PRIVATE" "$PROJ_FOLDER/.git" \
+        --ro-bind "$REAL_GIT/refs/heads" "$PROJ_FOLDER/.git/refs/remotes/saddler" \
+        "${MOUNTS[@]}" \
+        --ro-bind "$REAL_GIT" "$REAL_GIT/alt" --tmpfs "$REAL_GIT/alt/saddler" \
+        --ro-bind "$HERE" "$HERE" \
+        --info-fd 9 --chdir / -- bash -c "$HOLD" \
+        6>"$FORK_FOLDER/display" 7<"$START/go" 8>"$START/ready" 9>"$START/info" 189<&- 192>&- 195>&- </dev/null >/dev/null 2>"$START/err" &
+    for i in $(seq 1 300); do
+        if [ -s "$START/ready" ]; then break; fi
+        sleep 0.02
+    done
+    HOLDER=$(sed -n 's/.*"child-pid": *\([0-9]*\).*/\1/p' "$START/info")
+    if [ -z "$HOLDER" ] || [ ! -s "$START/ready" ]; then
+        echo "forkshell.sh: no holder: $(head -c 300 "$START/err")" >&2
+        rm -rf "$START"
+        exit 1
+    fi
+    rm -rf "$START"
+    BORN=$(starttime "$HOLDER")
+    echo go >&192
+    exec 192>&-
+    CHECKOUT='git read-tree "$1" && { [ "$(git config core.sparseCheckout)" != true ] || git ls-files -z -- ":(glob)**/.codex/**" ":(glob)**/.agents/**" | git update-index -z --skip-worktree --stdin; } && { git update-index -q --refresh > /dev/null; git read-tree -m -u "$1" "$2"; }'
+    if [ -n "$FRESH" ]; then
+        FAILED=''
+        nsenter -t "$HOLDER" -U -m -p --preserve-credentials -- env -C "$PROJ_FOLDER" \
+            bash -c "$CHECKOUT" _ "${1:-$(cat "$LOCK_FOLDER/base")}" "${TIPS[.]}" || FAILED=1
+        for M in "${MODULES[@]}"; do
+            if [ -n "$FAILED" ] || [ -z "${WORKTREE[$M]:-}" ] || [ -z "${BASES[$M]}" ] || [ ! -e "${WORKTREE[$M]}/.git" ]; then
+                continue
+            fi
+            nsenter -t "$HOLDER" -U -m -p --preserve-credentials -- env -C "${WORKTREE[$M]}" \
+                bash -c "$CHECKOUT" _ "${BASES[$M]}" "${TIPS[$M]}" || FAILED=1
+        done
+        if [ -n "$FAILED" ]; then
+            kill -KILL "$HOLDER" 2>/dev/null
+            chmod -R u+rwx "$FORK_FOLDER" 2>/dev/null
+            rm -rf "$FORK_FOLDER"
+            echo "forkshell.sh: cannot check $BRANCH out over the real project" >&2
+            exit 1
+        fi
+    fi
+    printf '%s %s %s %s %s\n' "$HOLDER" "$GENERATION" "$BRANCH" "$CODEX_PID" "$BORN" > "$LOCK_FILE"
+    setsid bash -c 'while kill -0 "$0" 2>/dev/null && kill -0 "$1" 2>/dev/null; do sleep 1; done; kill -KILL "$1" 2>/dev/null' \
+        "$CODEX_PID" "$HOLDER" 189<&- 195>&- </dev/null >/dev/null 2>&1 &
+}
+
+## @fn forkshell/execute cwd whitelist
+##   Forward the command and record its exit status in rc.
+forkshell/execute() {
+    WRAP=()
+    CWD=$1
+    if [ ! -d "/proc/$HOLDER/root$CWD" ]; then CWD=$PROJ_FOLDER; fi
+    SCREEN=()
+    if [[ $BRANCH == session-* ]]; then
+        SCREEN=(-u WAYLAND_DISPLAY -u XDG_SESSION_TYPE -u DISPLAY)
+        NUMBER=''
+        { read -r NUMBER < "$FORK_FOLDER/display"; } 2>/dev/null
+        if [[ $NUMBER =~ ^[0-9]+$ ]]; then SCREEN=(-u WAYLAND_DISPLAY -u XDG_SESSION_TYPE "DISPLAY=:$NUMBER"); fi
+        exec {LINES}< <(printf 'rw %s\nguard %s\n' "$PROJ_FOLDER" "$PROJ_FOLDER")
+        WRAP=("$HERE/whitelist.sh" "$2" "/dev/fd/$LINES" \
+              -- --unshare-pid --die-with-parent --chdir "$CWD" --)
+    fi
+    nsenter -t "$HOLDER" -U -m -p --preserve-credentials -- env -C "$CWD" "${SCREEN[@]}" "${WRAP[@]}" "${RUN[@]}" 189<&- 195>&- || rc=$?
+    if [ "$rc" -ge 128 ]; then
+        for i in $(seq 1 100); do if ! kill -0 "$HOLDER" 2>/dev/null; then break; fi; sleep 0.01; done
+    fi
+    if [ "$rc" -ne 0 ] && ! kill -0 "$HOLDER" 2>/dev/null; then
+        echo "forkshell.sh: a checkpoint or a delete preempted this command, run it again" >&2
+        exit "$rc"
+    fi
+}
+
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return; fi
 HERE=$(dirname "$(readlink -f "$0")")
 export CODEX_PID=${CODEX_PID:-$PPID}
 NAME=${1:-}
@@ -541,50 +688,7 @@ fi
 # [8] the privatized .git view: own HEAD, index, refs and config, objects staged here and read from real through
 #     .git/alt, a link the real .git holds to itself, and one such git folder for each real submodule; an agent's
 #     .git, not a submodule's, is a sparse checkout without .codex, which stays the real project's
-FRESH=''
-if [ ! -e "$PRIVATE/HEAD" ]; then
-    survey "$REAL_GIT"
-    if [ -z "${TIPS[.]}" ]; then
-        echo "forkshell.sh: there is no branch $BRANCH" >&2
-        exit 1
-    fi
-    for M in "${MODULES[@]}"; do
-        BASES[$M]=$(gitdir "$REAL_GIT/$M" rev-parse -q --verify HEAD)
-        if [ -z "${TIPS[$M]}" ] || ! gitdir "$REAL_GIT/$M" cat-file -e "${TIPS[$M]}^{commit}" 2>/dev/null; then
-            TIPS[$M]=${BASES[$M]}
-        fi
-    done
-    DEFAULT=$(defaultbranch)
-    mkdir -p "$FORK_FOLDER/fork" "$FORK_FOLDER/work" || exit 1
-    ln -sfn . "$REAL_GIT/alt"
-    BUILD=$(mktemp -d "$FORK_FOLDER/git.XXXXXX") || exit 1
-    FAILED=''
-    if ! { git init -q --template= --object-format="$(gitdir "$REAL_GIT" rev-parse --show-object-format)" "$BUILD" &&
-           gitdir "$BUILD/.git" symbolic-ref HEAD "refs/heads/$BRANCH" &&
-           gitdir "$BUILD/.git" config include.path "$REAL_GIT/alt/config" &&
-           gitdir "$BUILD/.git" config gc.auto 0 &&
-           { [[ $BRANCH != session-* ]] || {
-                 gitdir "$BUILD/.git" config core.sparseCheckout true &&
-                 gitdir "$BUILD/.git" config core.sparseCheckoutCone false &&
-                 gitdir "$BUILD/.git" config sparse.expectFilesOutsideOfPatterns true &&
-                 mkdir -p "$BUILD/.git/info" && printf '/*\n!.codex/\n!.agents/\n' > "$BUILD/.git/info/sparse-checkout"; }; } &&
-           gitdir "$BUILD/.git" config alias.checkpoint "!$HERE/requestcheckpoint.sh ${DEFAULT#refs/heads/}" &&
-           mkdir -p "$BUILD/.git/refs/remotes/saddler" "$BUILD/.git/objects/info" &&
-           printf '%s\n' "$REAL_GIT/alt/objects" > "$BUILD/.git/objects/info/alternates" &&
-           gitdir "$BUILD/.git" update-ref "refs/heads/$BRANCH" "${TIPS[.]}"; }; then
-        FAILED=1
-    fi
-    for M in "${MODULES[@]}"; do
-        if [ -z "$FAILED" ] && [ -n "${WORKTREE[$M]:-}" ] && ! privatize "$M" "$BUILD/.git"; then FAILED=1; fi
-    done
-    if [ -n "$FAILED" ] || ! mv -T "$BUILD/.git" "$PRIVATE"; then
-        rm -rf "$BUILD"
-        echo "forkshell.sh: cannot build the .git view of $BRANCH" >&2
-        exit 1
-    fi
-    rm -rf "$BUILD"
-    FRESH=1
-fi
+forkshell/prepare
 
 # [9] start the holder unless one is live: one overlay of the real project, the .git view with each submodule's
 #     real branches, real .git read-only at .git/alt with its saddler folder covered, every other .git folder in
@@ -597,97 +701,13 @@ fi
 #     display file before ready, waiting at most 3 s; a holder that never gets go kills its own namespace, so it does
 #     not outlive an interrupted start
 if [ -z "$LIVE" ]; then
-    LAUNCH=(bwrap --dev-bind / /)
-    if [ -d /etc/ssh/ssh_config.d ]; then LAUNCH+=(--tmpfs /etc/ssh/ssh_config.d --remount-ro /etc/ssh/ssh_config.d); fi
-    HOLD='echo ready >&8; read -r _ <&7 && exec sleep infinity 7<&-; kill -KILL -1'
-    if [[ $BRANCH == session-* ]] && command -v Xvfb > /dev/null; then
-        HOLD='exec {P}< <(exec Xvfb -displayfd 1 -nolisten tcp -nolisten unix -screen 0 1920x1080x24 2> /dev/null 6>&- 7<&- 8>&-); '\
-'read -r -t 3 N <&$P && echo "$N" >&6; exec 6>&- {P}<&-; '$HOLD
-    fi
-    MOUNTS=()
-    while IFS= read -r M; do
-        if [ -d "$REAL_GIT/$M/refs/heads" ] && [ -d "$PRIVATE/$M/refs/remotes/saddler" ]; then
-            MOUNTS+=(--ro-bind "$REAL_GIT/$M/refs/heads" "$PROJ_FOLDER/.git/$M/refs/remotes/saddler")
-        fi
-    done < <(modules "$PRIVATE/modules" modules/)
-    while IFS= read -r -d '' M; do
-        MOUNTS+=(--ro-bind "$M" "$M")
-    done < <(find "$PROJ_FOLDER" -path "$PROJ_FOLDER/.git" -prune -o -name .git -type d -print0 -prune)
-    START=$(mktemp -d) || exit 1
-    mkfifo "$START/go" || exit 1
-    exec 192<>"$START/go"
-    setsid "${LAUNCH[@]}" --unshare-pid --proc /proc \
-        --overlay-src "$PROJ_FOLDER" --overlay "$FORK_FOLDER/fork" "$FORK_FOLDER/work" "$PROJ_FOLDER" \
-        --bind "$PRIVATE" "$PROJ_FOLDER/.git" \
-        --ro-bind "$REAL_GIT/refs/heads" "$PROJ_FOLDER/.git/refs/remotes/saddler" \
-        "${MOUNTS[@]}" \
-        --ro-bind "$REAL_GIT" "$REAL_GIT/alt" --tmpfs "$REAL_GIT/alt/saddler" \
-        --ro-bind "$HERE" "$HERE" \
-        --info-fd 9 --chdir / -- bash -c "$HOLD" \
-        6>"$FORK_FOLDER/display" 7<"$START/go" 8>"$START/ready" 9>"$START/info" 189<&- 192>&- 195>&- </dev/null >/dev/null 2>"$START/err" &
-    for i in $(seq 1 300); do
-        if [ -s "$START/ready" ]; then break; fi
-        sleep 0.02
-    done
-    HOLDER=$(sed -n 's/.*"child-pid": *\([0-9]*\).*/\1/p' "$START/info")
-    if [ -z "$HOLDER" ] || [ ! -s "$START/ready" ]; then
-        echo "forkshell.sh: no holder: $(head -c 300 "$START/err")" >&2
-        rm -rf "$START"
-        exit 1
-    fi
-    rm -rf "$START"
-    BORN=$(starttime "$HOLDER")
-    echo go >&192
-    exec 192>&-
-    CHECKOUT='git read-tree "$1" && { [ "$(git config core.sparseCheckout)" != true ] || git ls-files -z -- ":(glob)**/.codex/**" ":(glob)**/.agents/**" | git update-index -z --skip-worktree --stdin; } && { git update-index -q --refresh > /dev/null; git read-tree -m -u "$1" "$2"; }'
-    if [ -n "$FRESH" ]; then
-        FAILED=''
-        nsenter -t "$HOLDER" -U -m -p --preserve-credentials -- env -C "$PROJ_FOLDER" \
-            bash -c "$CHECKOUT" _ "$(cat "$LOCK_FOLDER/base")" "${TIPS[.]}" || FAILED=1
-        for M in "${MODULES[@]}"; do
-            if [ -n "$FAILED" ] || [ -z "${WORKTREE[$M]:-}" ] || [ -z "${BASES[$M]}" ] || [ ! -e "${WORKTREE[$M]}/.git" ]; then
-                continue
-            fi
-            nsenter -t "$HOLDER" -U -m -p --preserve-credentials -- env -C "${WORKTREE[$M]}" \
-                bash -c "$CHECKOUT" _ "${BASES[$M]}" "${TIPS[$M]}" || FAILED=1
-        done
-        if [ -n "$FAILED" ]; then
-            kill -KILL "$HOLDER" 2>/dev/null
-            chmod -R u+rwx "$FORK_FOLDER" 2>/dev/null
-            rm -rf "$FORK_FOLDER"
-            echo "forkshell.sh: cannot check $BRANCH out over the real project" >&2
-            exit 1
-        fi
-    fi
-    printf '%s %s %s %s %s\n' "$HOLDER" "$GENERATION" "$BRANCH" "$CODEX_PID" "$BORN" > "$LOCK_FILE"
-    setsid bash -c 'while kill -0 "$0" 2>/dev/null && kill -0 "$1" 2>/dev/null; do sleep 1; done; kill -KILL "$1" 2>/dev/null' \
-        "$CODEX_PID" "$HOLDER" 189<&- 195>&- </dev/null >/dev/null 2>&1 &
+    forkshell/start
 fi
 flock -u 195
 
 # [10] run the command in the holder; an agent's inside whitelist.sh's bare root with its own PID namespace, so it
 #      reaches none of the holder's processes, its project the view, its .codex read-only, on the private display
-WRAP=()
-CWD=$PWD
-if [ ! -d "/proc/$HOLDER/root$CWD" ]; then CWD=$PROJ_FOLDER; fi
-SCREEN=()
-if [[ $BRANCH == session-* ]]; then
-    SCREEN=(-u WAYLAND_DISPLAY -u XDG_SESSION_TYPE -u DISPLAY)
-    NUMBER=''
-    { read -r NUMBER < "$FORK_FOLDER/display"; } 2>/dev/null
-    if [[ $NUMBER =~ ^[0-9]+$ ]]; then SCREEN=(-u WAYLAND_DISPLAY -u XDG_SESSION_TYPE "DISPLAY=:$NUMBER"); fi
-    exec {LINES}< <(printf 'rw %s\nguard %s\n' "$PROJ_FOLDER" "$PROJ_FOLDER")
-    WRAP=("$HERE/whitelist.sh" "$HOME/.codex/sandbox/whitelist.txt" "/dev/fd/$LINES" \
-          -- --unshare-pid --die-with-parent --chdir "$CWD" --)
-fi
-nsenter -t "$HOLDER" -U -m -p --preserve-credentials -- env -C "$CWD" "${SCREEN[@]}" "${WRAP[@]}" "${RUN[@]}" 189<&- 195>&- || rc=$?
-if [ "$rc" -ge 128 ]; then
-    for i in $(seq 1 100); do if ! kill -0 "$HOLDER" 2>/dev/null; then break; fi; sleep 0.01; done
-fi
-if [ "$rc" -ne 0 ] && ! kill -0 "$HOLDER" 2>/dev/null; then
-    echo "forkshell.sh: a checkpoint or a delete preempted this command, run it again" >&2
-    exit "$rc"
-fi
+forkshell/execute "$PWD" "$HOME/.codex/sandbox/whitelist.txt"
 
 # [11] publish the agent's branches, let go of the gate
 env -C "$PROJ_FOLDER" "$HERE/publish.sh" "$BRANCH" 189<&- 195>&-
