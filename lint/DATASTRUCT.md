@@ -97,6 +97,7 @@
     + file / module layout: 
         + each script either works like a function, or contain methods around an object. 
     + object and object class: 
+        + the general principle is ALL states related to this object should be declared as arg. 
         + `module.sh create [...FOLDER] [...VARPREFIX]` creates the folder and resources.
         + `module.sh delete [...FOLDER] [...VARPREFIX]` deletes the folder and resources.
         + `module.sh [METHOD] [...FOLDER] [...VARPREFIX]` works on the folder and resources.
